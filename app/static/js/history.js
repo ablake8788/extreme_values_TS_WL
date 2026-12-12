@@ -2,7 +2,8 @@
  * history.js - the History tab: saved runs from the history database (SQL Server),
  * and their "Generate report & chart" rebuilt from the saved results.
  *
- *   Tabs at the top of the page: Analysis (everything as before) | History
+ *   Tabs at the top of the page: TS Analysis (everything as before) | TS History | TS Utility
+ *   | WL Analysis | WL History | WL Utility (water leak, water_leak.js)
  *   1. choose the run date (Today, Last 7 days, ... or custom dates), site and sensor
  *   2. click a saved run in the list
  *   3. choose the report period: the whole run or one month (or custom dates)
@@ -40,6 +41,13 @@
       body:not(.tal-tab-history) #historyPanel { display: none !important; }
       body.tal-tab-utility main > *:not(#talTabs):not(#utilityPanel) { display: none !important; }
       body:not(.tal-tab-utility) #utilityPanel { display: none !important; }
+      #talTabs .tal-tab-sep { width: 1px; margin: 6px 8px 8px; background: var(--ti-line, #d5dbe1); }
+      body.tal-tab-wl_analysis main > *:not(#talTabs):not(#wlAnalysisPanel) { display: none !important; }
+      body:not(.tal-tab-wl_analysis) #wlAnalysisPanel { display: none !important; }
+      body.tal-tab-wl_history main > *:not(#talTabs):not(#wlHistoryPanel) { display: none !important; }
+      body:not(.tal-tab-wl_history) #wlHistoryPanel { display: none !important; }
+      body.tal-tab-wl_utility main > *:not(#talTabs):not(#wlUtilityPanel) { display: none !important; }
+      body:not(.tal-tab-wl_utility) #wlUtilityPanel { display: none !important; }
       #historyPanel .hi-intro { color: var(--ti-muted, #5d6975); margin: 0 0 12px; }
       #historyPanel .hi-bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; background: #f6f8f9;
         border: 1px solid var(--ti-line-soft, #e6eaee); border-radius: var(--ti-radius, 6px); padding: 10px 12px; margin: 0 0 12px; }
@@ -102,9 +110,13 @@
     const bar = document.createElement('div');
     bar.id = 'talTabs';
     bar.setAttribute('role', 'tablist');
-    bar.innerHTML = `<button type="button" role="tab" data-tab="analysis" aria-selected="true">Analysis</button>
-      <button type="button" role="tab" data-tab="history" aria-selected="false">History</button>
-      <button type="button" role="tab" data-tab="utility" aria-selected="false">Utility</button>`;
+    bar.innerHTML = `<button type="button" role="tab" data-tab="analysis" aria-selected="true">TS Analysis</button>
+      <button type="button" role="tab" data-tab="history" aria-selected="false">TS History</button>
+      <button type="button" role="tab" data-tab="utility" aria-selected="false">TS Utility</button>
+      <span class="tal-tab-sep" aria-hidden="true"></span>
+      <button type="button" role="tab" data-tab="wl_analysis" aria-selected="false" title="Water leak">WL Analysis</button>
+      <button type="button" role="tab" data-tab="wl_history" aria-selected="false" title="Water leak">WL History</button>
+      <button type="button" role="tab" data-tab="wl_utility" aria-selected="false" title="Water leak">WL Utility</button>`;
     main.insertBefore(bar, main.firstChild);
     panel = document.createElement('section');
     panel.className = 'panel';
@@ -113,10 +125,14 @@
     bar.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => show(b.dataset.tab); });
   }
 
+  const WL_TABS = ['wl_analysis', 'wl_history', 'wl_utility'];   // water leak tabs (water_leak.js)
+
   function show(tab) {
     const hist = tab === 'history';
     document.body.classList.toggle('tal-tab-history', hist);
     document.body.classList.toggle('tal-tab-utility', tab === 'utility');
+    WL_TABS.forEach((t) => document.body.classList.toggle('tal-tab-' + t, tab === t));
+    if (WL_TABS.includes(tab) && window.TAL_waterLeak) window.TAL_waterLeak.build(tab);   // water_leak.js
     if (tab === 'utility' && window.TAL_converter) window.TAL_converter.build();   // converter.js
     document.querySelectorAll('#talTabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     try { sessionStorage.setItem('talTab', tab); } catch (e) { /* storage off */ }
@@ -141,7 +157,7 @@
   async function build() {
     built = true;
     panel.innerHTML = `
-      <h2>History</h2>
+      <h2>TS History</h2>
       <p class="hi-intro">Analyses saved with <b>Save to history</b>. Choose the run date, click a run, choose the report period,
         then <b>Show report &amp; chart</b> - the same report as <i>Generate report &amp; chart</i>, rebuilt from the saved results.</p>
       <div class="hi-bar">
@@ -683,11 +699,12 @@
 
   // ------------------------------------------------------------------ start
   function start() {
+    if (document.body.dataset.mode === 'wl') return;   // the WL Analysis page (/wl) has no tabs of its own
     css();
     tabs();
     let tab = 'analysis';
     try { tab = sessionStorage.getItem('talTab') || 'analysis'; } catch (e) { /* storage off */ }
-    if (tab === 'history' || tab === 'utility') show(tab);
+    if (tab === 'history' || tab === 'utility' || WL_TABS.includes(tab)) show(tab);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.TAL_history = { show };

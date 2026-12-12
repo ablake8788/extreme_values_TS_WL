@@ -65,7 +65,7 @@ MAX_CATEGORY_VALUES = 12
 # spaces, "_" or "-".
 # PRIMARY_NAMES name a series ("La-Z-Boy Pickerington - AHU1 temperature"); the other group
 # columns (Customer, Address, Sensor location ...) only narrow the choice at step 2.
-PRIMARY_NAMES = ("site", "sitename", "sensorcategory", "sensorname")
+PRIMARY_NAMES = ("site", "sitename", "sensorcategory", "sensorname", "sensorgroup")   # sensorgroup: water leak files
 GROUP_NAMES = PRIMARY_NAMES + ("customer", "customername", "address", "sensorlocation", "location")
 ID_NAMES = ("sensorid", "readingid", "deviceid", "pointid", "recordid")
 MAX_GROUP_VALUES = 500
@@ -105,8 +105,35 @@ def _sensor_id_column(df: pd.DataFrame, c) -> bool:
     return 1 <= n <= MAX_ID_CHOICES and n * 2 <= len(vals)
 
 
+_COLS_MEMO: dict = {}
+
+
+def _memo_columns(df: pd.DataFrame, name: str, make) -> list:
+    """group_columns / category_columns of a file read through the read cache are worked out once
+    per file (they look at every value of every text column: ~0.3 s for 100,000 rows, and Save to
+    history with All sensors asks for them twice per sensor)."""
+    key = df.attrs.get("_read_key")
+    if key is None:
+        return make()
+    k = (key, name, tuple(str(c) for c in df.columns), len(df))
+    with _READ_LOCK:
+        hit = _COLS_MEMO.get(k)
+    if hit is not None:
+        return list(hit)
+    cols = make()
+    with _READ_LOCK:
+        if len(_COLS_MEMO) > 64:
+            _COLS_MEMO.clear()
+        _COLS_MEMO[k] = list(cols)
+    return list(cols)
+
+
 def group_columns(df: pd.DataFrame) -> list:
     """Columns that split the file into series (Site, SensorCategory, SensorID ...), in file order."""
+    return _memo_columns(df, "group", lambda: _group_columns(df))
+
+
+def _group_columns(df: pd.DataFrame) -> list:
     return [c for c in df.columns
             if (_norm(c) in GROUP_NAMES and not pd.api.types.is_numeric_dtype(df[c])
                 and 1 <= df[c].dropna().astype(str).str.strip().nunique() <= MAX_GROUP_VALUES)
@@ -231,6 +258,10 @@ def last_meta():
 def category_columns(df: pd.DataFrame) -> list:
     """Text columns with a handful of repeating values (2 to 12), such as
     Day/Night. Single-value columns like Timezone are skipped."""
+    return _memo_columns(df, "category", lambda: _category_columns(df))
+
+
+def _category_columns(df: pd.DataFrame) -> list:
     cols = []
     for c in df.columns:
         if c == DATETIME_COL:
@@ -288,6 +319,7 @@ def _cached(path: str, sheet: str, loader):
                 return df.copy()
     df = loader()
     if key is not None:
+        df.attrs["_read_key"] = key          # lets group_columns / category_columns remember their answer
         with _READ_LOCK:
             _READ_CACHE[key] = df
             while len(_READ_CACHE) > READ_CACHE_SIZE:
@@ -298,6 +330,7 @@ def _cached(path: str, sheet: str, loader):
 def clear_read_cache() -> None:
     with _READ_LOCK:
         _READ_CACHE.clear()
+        _COLS_MEMO.clear()
 
 
 def excel_engine() -> str:

@@ -224,7 +224,7 @@ _LOGIN_HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Sign in - Extreme &amp; Change Analytics Lab</title>
+<title>Sign in - Extreme &amp; Change Analytics Lab TS &amp; WL</title>
 <style>
   :root { --g:#1f2a33; --line:#d5dbe1; --signal:#2f6fed; --muted:#5d6975; }
   * { box-sizing: border-box; }
@@ -254,7 +254,7 @@ _LOGIN_HTML = """<!doctype html>
   .detail { margin:-6px 0 14px; font:11.5px Consolas,monospace; color:#5d6975; word-break:break-all; }
 </style></head>
 <body>
-<header><div><div class="mark" aria-hidden="true">Ti</div><div><small>Titanium Analytics</small><strong>Extreme &amp; Change Analytics Lab</strong></div></div></header>
+<header><div><div class="mark" aria-hidden="true">Ti</div><div><small>Titanium Analytics</small><strong>Extreme &amp; Change Analytics Lab TS &amp; WL</strong></div></div></header>
 <main>
 <form method="post" action="/login">
   <h1>Sign in</h1>

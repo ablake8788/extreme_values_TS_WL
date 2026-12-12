@@ -46,7 +46,9 @@ OUTSIDE_COLUMN = "OutsideTemperature"   # stg/ta.AnalysisResult column (schema 1
 # step 2 / file columns kept on ta.Sensor (schema 1.2): normalised file column name -> ta.Sensor column
 SENSOR_META = {"sensorid": "SensorExternalId", "sensorcategory": "SensorCategory", "sensorlocation": "SensorLocation",
                "location": "SensorLocation", "networkid": "NetworkId", "customer": "Customer",
-               "customername": "Customer", "address": "Address"}
+               "customername": "Customer", "address": "Address",
+               # water leak files (WL tabs): each named sensor is its own ta.Sensor, its floor the category
+               "sensorname": "SensorExternalId", "sensorgroup": "SensorCategory"}
 _META_SIZES = {"SensorExternalId": 64, "SensorCategory": 100, "SensorLocation": 300, "NetworkId": 64,
                "Customer": 150, "Address": 300}
 _UNITS = {"fahrenheit": ("Temperature", "°F"), "celsius": ("Temperature", "°C"), "kelvin": ("Temperature", "K"),
@@ -241,29 +243,72 @@ def _norm(name) -> str:
     return "".join(ch for ch in str(name).lower() if ch.isalnum())
 
 
+# Saving "All sensors" saves one run per sensor of the same file: what is read from the file for
+# each run (step 2 combinations, file hash) is kept per file (path, size, modified time).
+_FILE_CACHE: dict = {}
+_FILE_CACHE_LOCK = threading.Lock()
+
+
+def _file_key(path: Path, what: str, sheet: str = "") -> tuple:
+    st = path.stat()
+    return (what, str(path), sheet, st.st_size, st.st_mtime_ns)
+
+
+def _cached_file(key: tuple, make):
+    with _FILE_CACHE_LOCK:
+        if key in _FILE_CACHE:
+            return _FILE_CACHE[key]
+    value = make()
+    with _FILE_CACHE_LOCK:
+        if len(_FILE_CACHE) > 16:
+            _FILE_CACHE.clear()
+        _FILE_CACHE[key] = value
+    return value
+
+
+def _file_groups(path: Path, sheet: str) -> tuple[list, dict]:
+    """([step 2 combination values ...], {column: its only value}) of the file."""
+    def make():
+        from app.services.data_loader import group_combos, read_sheet, read_table
+        df = read_sheet(str(path), sheet) if sheet else read_table(str(path))
+        combos = [c["values"] for c in group_combos(df)]
+        single = {}
+        for name in df.columns:
+            if SENSOR_META.get(_norm(name)) and df[name].dtype == object:
+                vals = df[name].dropna().astype(str).str.strip()
+                vals = set(vals[vals != ""])
+                if len(vals) == 1:
+                    single[name] = vals.pop()
+        return combos, single
+    return _cached_file(_file_key(path, "groups", sheet), make)
+
+
+def _file_bytes_sha(path: Path) -> tuple[int, bytes]:
+    """(size, SHA-256) of the file, read once per file."""
+    def make():
+        data = path.read_bytes()
+        return len(data), _sha(data)
+    return _cached_file(_file_key(path, "sha"), make)
+
+
 def sensor_meta(path: Path, sheet: str, filters: dict | None, summary: dict | None = None) -> dict:
     """Customer / Address / Network Id / Sensor location / SensorCategory / SensorID of the analysed
     readings (the file's columns, one value each in the step 2 choice) -> {ta.Sensor column: value}."""
     out = {}
     try:
-        from app.services.data_loader import group_combos, read_sheet, read_table
-        df = read_sheet(str(path), sheet) if sheet else read_table(str(path))
+        all_combos, single = _file_groups(Path(path), sheet)
         want = {str(k): str(v) for k, v in (filters or {}).items() if v not in (None, "")}
-        combos = [c["values"] for c in group_combos(df)
-                  if all(str(c["values"].get(k, v)) == v for k, v in want.items())]
+        combos = [c for c in all_combos if all(str(c.get(k, v)) == v for k, v in want.items())]
         if combos:
             for name in combos[0]:
                 col = SENSOR_META.get(_norm(name))
                 vals = {str(c.get(name)).strip() for c in combos if c.get(name) not in (None, "")}
                 if col and len(vals) == 1 and col not in out:
                     out[col] = vals.pop()[:_META_SIZES[col]]
-        for name in df.columns:                  # a column with one value in the whole file (no step 2 list)
+        for name, value in single.items():       # a column with one value in the whole file (no step 2 list)
             col = SENSOR_META.get(_norm(name))
-            if col and col not in out and df[name].dtype == object:
-                vals = df[name].dropna().astype(str).str.strip()
-                vals = set(vals[vals != ""])
-                if len(vals) == 1:
-                    out[col] = vals.pop()[:_META_SIZES[col]]
+            if col and col not in out:
+                out[col] = value[:_META_SIZES[col]]
     except Exception as exc:   # details are a bonus - never stop a save for them
         log.info("History: sensor details not read: %s", exc)
     if "SensorExternalId" not in out:
@@ -352,13 +397,23 @@ def _sensor_id(cur, settings, value_column: str, origin: dict, timezone: str | N
 
 
 def _source_file(cur, sensor_id: int, path: Path, origin: dict, sheet: str, header: dict) -> tuple[int, bool]:
-    """(SourceFileId, raw readings still to load)."""
-    data = path.read_bytes()
-    sha = _sha(data)
+    """(SourceFileId, raw readings still to load).
+    The file's bytes are stored once: the other sensors of the same file (Save to history with
+    All sensors = one run per sensor) get an empty FileContent and HeaderJson.file_content_in =
+    the SourceFileId that holds it (a 12 MB file with 300 sensors was sent 300 times)."""
+    size, sha = _file_bytes_sha(path)
     cur.execute("SELECT SourceFileId, LoadStatus FROM ta.SourceFile WHERE FileSha256 = ? AND SensorId = ?", sha, sensor_id)
     row = cur.fetchone()
     if row is not None:
         return int(row[0]), row[1] != "Loaded"
+    cur.execute("SELECT TOP (1) SourceFileId FROM ta.SourceFile WHERE FileSha256 = ? AND DATALENGTH(FileContent) > 0 "
+                "ORDER BY SourceFileId", sha)
+    first = cur.fetchone()
+    if first is not None:
+        data = b""
+        header = dict(header or {}, file_content_in=int(first[0]))
+    else:
+        data = path.read_bytes()
     live = origin.get("type") == "Live"
     name = (origin.get("filename") or path.name)[:260]
     if live and not name.lower().endswith(".csv"):
@@ -369,7 +424,7 @@ def _source_file(cur, sensor_id: int, path: Path, origin: dict, sheet: str, head
     cur.execute("INSERT INTO ta.SourceFile (SensorId, FileName, FileExtension, SheetName, FileSizeBytes, FileSha256, "
                 "FileContent, HeaderJson, SourceType, SourceRef) OUTPUT INSERTED.SourceFileId "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                sensor_id, name, ext, (sheet or None), len(data), sha, data, _json(header),
+                sensor_id, name, ext, (sheet or None), size, sha, data, _json(header),
                 "Live" if live else "Upload", ref)
     return int(_first(cur)), True
 
@@ -504,9 +559,15 @@ def _results_name(table: pd.DataFrame, base: str) -> str:
         return f"extreme_results_{base}.csv"
 
 
+_JOB_LOCK = threading.Lock()
+
+
 def _run_job(job: _Job) -> bool:
-    # a fresh context: reading the file again must not touch the request's listing extras
-    return contextvars.Context().run(_run_job_inner, job)
+    # one save at a time: "All sensors" starts one per sensor, and hundreds of connections
+    # writing at once are much slower than one after the other.
+    # A fresh context: reading the file again must not touch the request's listing extras.
+    with _JOB_LOCK:
+        return contextvars.Context().run(_run_job_inner, job)
 
 
 def _run_job_inner(job: _Job) -> bool:
@@ -604,14 +665,16 @@ def raw_rows(job: _Job) -> list[tuple]:
     return rows
 
 
-def _load_raw(cur, job: _Job) -> None:
-    rows = raw_rows(job)
+def _load_raw(cur, job: _Job, rows: list | None = None) -> int:
+    if rows is None:
+        rows = raw_rows(job)
     cur.execute("DELETE FROM stg.RawReading WHERE SourceFileId = ?", job.source_file_id)
     _many(cur, "INSERT INTO stg.RawReading (SourceFileId, SourceRowNumber, DateText, TimeText, TimezoneText, "
                "EpochText, DayNightText, ValueText" + (", OutsideTempText" if job.v12 else "") + ") VALUES ("
                + ", ".join(["?"] * (9 if job.v12 else 8)) + ")", rows)
     cur.execute("EXEC ta.usp_LoadRawReadings @SourceFileId = ?", job.source_file_id)
     _drain(cur)
+    return len(rows)
 
 
 def results_frame(job: _Job) -> pd.DataFrame:

@@ -33,6 +33,8 @@ def create_app(config_class=Config):
     app.register_blueprint(email_bp)
     from .routes.converter import converter_bp  # Utility tab: convert files to a template layout
     app.register_blueprint(converter_bp)
+    from .routes.water_leak import wl_bp  # WL tabs: water leak incident files
+    app.register_blueprint(wl_bp)
     from .security import init_security  # web login (server mode only)
     init_security(app)
     return app

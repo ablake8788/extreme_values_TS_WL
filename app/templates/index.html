@@ -2,29 +2,35 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Extreme &amp; Change Analytics Lab</title>
+<title>Extreme &amp; Change Analytics Lab TS &amp; WL</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
 </head>
-<body>
+<body{% if wl %} class="wl-mode" data-mode="wl"{% endif %}>
 <header>
   <div>
     <span class="eyebrow">TIME-SERIES ANALYTICS</span>
-    <h1>Extreme &amp; Change Analytics Lab</h1>
-    <p>Implements the Consolidated Standardized Time-Series Analytics Framework: Extreme detection, Change/Rate-of-Change analysis, Persistence with hysteresis, and Materiality scoring.</p>
+    <h1>Extreme &amp; Change Analytics Lab TS &amp; WL</h1>
+    {% if wl %}<p>Water leak (WL) analysis: leak incidents become one reading per sensor and time step (leak minutes, incidents), analysed with the same framework.</p>{% else %}<p>Implements the Consolidated Standardized Time-Series Analytics Framework: Extreme detection, Change/Rate-of-Change analysis, Persistence with hysteresis, and Materiality scoring.</p>{% endif %}
   </div>
 </header>
 
 <main>
   <section class="panel">
-    <h2>1. Upload data</h2>
-    <div class="source-toggle" role="radiogroup" aria-label="Data source">
+    <h2>{% if wl %}1. Upload water leak file{% else %}1. Upload data{% endif %}</h2>
+    {% if wl %}<p class="muted" style="margin:0 0 8px">A water leak incident export (.xlsx or .csv) with Incident - Start, Incident - End,
+      Status - Sensor Groups and Status - Sensors, e.g. Ladd_water_leaks_raw_template.xlsx.</p>{% endif %}
+    <div class="source-toggle"{% if wl %} style="display:none"{% endif %} role="radiogroup" aria-label="Data source">
       <label><input type="radio" name="dataSource" value="file" checked> Upload file</label>
       <label><input type="radio" name="dataSource" value="live"> Live system <span class="muted-inline">(ScyllaDB metadata + InfluxDB readings)</span></label>
     </div>
     <div id="fileSource">
       <div class="row">
+        {% if wl %}<label for="wlStep" style="display:inline-flex;align-items:center;gap:8px;margin:0;white-space:nowrap">Time step
+        <select id="wlStep" style="width:auto;min-width:110px" title="One reading per sensor per hour, day or week: the leak minutes, incidents ... of that step">{% for s in wl_steps %}
+          <option value="{{ s }}"{% if s == wl_step %} selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
+        </select></label>{% endif %}
         <input type="file" id="fileInput" accept=".csv,.xlsx,.xlsm">
         <button id="uploadBtn">Upload</button>
       </div>
@@ -105,7 +111,7 @@
       <div><label for="rocK">ROC_K — abnormal |Z_ROC| threshold</label><input type="number" id="rocK" value="{{ defaults.ROC_K }}" step="0.1"></div>
       <div><label for="frequencyWindow">Frequency window</label><input type="number" id="frequencyWindow" value="{{ defaults.FREQUENCY_WINDOW }}" min="1"></div>
       <div><label for="frequencyMinCount">Min recurrences to be material</label><input type="number" id="frequencyMinCount" value="{{ defaults.FREQUENCY_MIN_COUNT }}" min="1"></div>
-      <div><label for="maxGapMinutes">Max time gap (min) — remove reading if longer</label><input type="number" id="maxGapMinutes" value="{{ '%g' % defaults.MAX_GAP_MINUTES }}" min="0" step="1" title="If a reading comes more than this many minutes after the previous reading, it is removed: not in any calculation (baseline, Extreme, persistence, change, score) and not in the results or reports. The next reading is checked against its own previous reading. 0 = off."></div>
+      <div><label for="maxGapMinutes">Max time gap (min) — remove reading if longer</label><input type="number" id="maxGapMinutes" value="{% if wl %}0{% else %}{{ '%g' % defaults.MAX_GAP_MINUTES }}{% endif %}" min="0" step="1" title="If a reading comes more than this many minutes after the previous reading, it is removed: not in any calculation (baseline, Extreme, persistence, change, score) and not in the results or reports. The next reading is checked against its own previous reading. 0 = off."></div>
     </div>
 
     <details>
@@ -157,10 +163,11 @@
     <div id="reportFindings"></div>
   </section>
 </main>
-<footer>Extreme &amp; Change Analytics Lab &middot; Implements the Consolidated Standardized Time-Series Analytics Framework.</footer>
+<footer>Extreme &amp; Change Analytics Lab TS &amp; WL &middot; Implements the Consolidated Standardized Time-Series Analytics Framework.</footer>
 <script src="{{ url_for('static', filename='js/busy.js') }}"></script>
 <script src="{{ url_for('static', filename='js/email.js') }}"></script>
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% if wl %}<script src="{{ url_for('static', filename='js/wl_mode.js') }}"></script>
+{% endif %}<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 <script src="{{ url_for('static', filename='js/series_filter.js') }}"></script>
   <script src="{{ url_for('static', filename='js/xlsx_export.js') }}"></script>
   <script src="{{ url_for('static', filename='js/ai_report.js') }}"></script>
@@ -175,6 +182,7 @@
   <script src="{{ url_for('static', filename='js/reset.js') }}"></script>
   <script src="{{ url_for('static', filename='js/source.js') }}"></script>
   <script src="{{ url_for('static', filename='js/converter.js') }}"></script>
+  {% if not wl %}<script src="{{ url_for('static', filename='js/water_leak.js') }}"></script>{% endif %}
   <script src="{{ url_for('static', filename='js/history.js') }}"></script>
 </body>
 </html>

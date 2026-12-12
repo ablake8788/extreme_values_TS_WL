@@ -25,10 +25,11 @@
   const norm = (col) => String(col).toLowerCase().replace(/[^a-z0-9]/g, '');
   const isId = (col) => norm(col) === 'sensorid';
   // only Site / SensorCategory go in report titles; Customer, Address, Sensor location, IDs only narrow the choice
-  const isName = (col) => ['site', 'sitename', 'sensorcategory', 'sensorname'].includes(norm(col));
+  const isName = (col) => ['site', 'sitename', 'sensorcategory', 'sensorname', 'sensorgroup'].includes(norm(col));
   const ALL_LABELS = { site: 'All sites', sitename: 'All sites', sensorid: 'All sensors', customer: 'All customers',
     customername: 'All customers', address: 'All addresses', networkid: 'All network IDs',
-    sensorlocation: 'All locations', location: 'All locations' };
+    sensorlocation: 'All locations', location: 'All locations',
+    sensorgroup: 'All sensor groups', sensorname: 'All sensors' };
   const allLabel = (col) => ALL_LABELS[norm(col)] || `All (${col})`;
 
   function token() { try { return currentToken; } catch (e) { return null; } }   // app.js

@@ -268,9 +268,7 @@ def save_file(path, filename: str, value_column: str | None = None) -> dict:
                 job = hw._Job(settings=settings, run_id=0, source_file_id=sf, load_raw=True, path=path, sheet="",
                               timestamp_column=None, value_column=value_column, table=pd.DataFrame(),
                               day_night=None, gaps=None, file_label=filename, filters=filters, v12=v12)
-                rows = hw.raw_rows(job)
-                hw._load_raw(cur, job)
-                loaded = len(rows)
+                loaded = hw._load_raw(cur, job)          # the rows are built once
             cn.commit()
             saved.append({"site": site, "sensor": (filters or {}).get(by_norm.get("sensorid", ""), ""),
                           "sensor_row": sensor, "source_file": sf, "readings": loaded,
