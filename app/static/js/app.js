@@ -185,7 +185,7 @@ function renderResults(data, isView) {
   ];
   if (s.skipped_readings !== undefined) items.push(['Removed (time gap > ' + s.max_gap_minutes + ' min)', s.skipped_readings]);
   $('summaryGrid').innerHTML = items.map(([label, value]) =>
-    `<div class="summary-item"><div class="label">${label}</div><div class="value">${value}</div></div>`
+    `<div class="summary-item"><div class="label">${label}</div><div class="value">${value == null ? 'NA' : value}</div></div>`
   ).join('') + (s.max_gap_note && s.max_gap_note !== 'Max time gap is off.' && !largeResult
     ? `<div class="summary-item" style="grid-column:1/-1"><div class="label">Max time gap</div><div class="value" style="font-size:13px;font-weight:500">${s.max_gap_note}</div></div>` : '')
     + historyNote(isView ? lastHistory : data.history);
@@ -198,7 +198,7 @@ function renderResults(data, isView) {
   tbody.innerHTML = shown.map(r => `<tr>
     <td>${r.Timestamp}</td>
     <td>${fmt(r.Value)}</td>
-    <td>${fmt(r.ZScore)}</td>
+    <td>${r.ZScore == null ? 'NA' : fmt(r.ZScore)}</td>
     <td>${badgeFor(r.State)}</td>
     <td>${r.PersistenceCount ?? ''}</td>
     <td>${r.ExtremeFlag ? 'Yes' : ''}</td>
@@ -219,7 +219,7 @@ function renderResults(data, isView) {
 
 // ---- Large "All sensors" results: a sensor picker and one line per sensor ----
 const spEsc = (t) => String(t == null ? '' : t).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
-const spNum = (v) => (v === null || v === undefined ? '' : Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 }));
+const spNum = (v) => (v === null || v === undefined ? 'NA' : Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 }));   // NA: no value (e.g. Max |Z| of a series that never changes)
 const SP_COLUMNS = [
   ['index', '#'], ['group', 'Site'], ['sensor_id', 'SensorID'], ['row_count', 'Rows'],
   ['extreme_periods', 'Extreme'], ['persistent_periods', 'Persistent'], ['confirmed_shift_periods', 'Confirmed shifts'],

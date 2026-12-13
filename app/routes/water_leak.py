@@ -1,5 +1,7 @@
 """Water leak (WL) tabs - the server side.
 
+    GET  /wl?view=history   the WL History page: the TS History page for water leak runs only
+                            (saved runs whose value is Leak minutes, Leak incidents ...).
     GET  /wl                the WL Analysis page (the Analysis page in water leak mode, shown
                             inside the WL Analysis tab): upload a water leak incident file, pick the
                             site / sensor group / sensor, set the parameters, run the analysis,
@@ -25,7 +27,10 @@ ALLOWED = (".csv", ".xlsx", ".xlsm")
 
 @wl_bp.get("/wl")
 def wl_page():
-    return render_template("index.html", defaults=Config, wl=True, wl_steps=list(wl.STEPS), wl_step=wl.DEFAULT_STEP)
+    view = request.args.get("view", "analysis")
+    view = view if view in ("analysis", "history") else "analysis"
+    return render_template("index.html", defaults=Config, wl=True, wl_view=view,
+                           wl_steps=list(wl.STEPS), wl_step=wl.DEFAULT_STEP)
 
 
 @wl_bp.post("/api/wl/upload")

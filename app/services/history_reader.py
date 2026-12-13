@@ -33,6 +33,23 @@ MAX_RUNS = 500
 SENSOR_ID_SQL = "CASE WHEN ISJSON(ar.SummaryJson) = 1 THEN JSON_VALUE(ar.SummaryJson, '$.series[0].sensor_id') END"
 
 
+# Water leak runs (WL tabs) are saved with one of these value columns (services/water_leak.py):
+# WL History lists only them, TS History everything else.
+WL_VALUE_COLUMNS = ("Leak minutes", "Leak incidents", "Longest leak (min)", "Open leaks")
+# WL: the sensor is the named leak sensor (ta.Sensor.SensorExternalId = the file's Sensor name)
+WL_SENSOR_ID_SQL = "se.SensorExternalId"
+
+
+def _kind(kind: str | None) -> tuple[str, tuple]:
+    """(' AND ...', params) that keeps the water leak runs (kind 'wl'), the others ('ts') or all."""
+    marks = ", ".join("?" * len(WL_VALUE_COLUMNS))
+    if kind == "wl":
+        return f" AND ar.ValueColumn IN ({marks})", WL_VALUE_COLUMNS
+    if kind == "ts":
+        return f" AND ar.ValueColumn NOT IN ({marks})", WL_VALUE_COLUMNS
+    return "", ()
+
+
 class HistoryReadError(RuntimeError):
     """A message for the person using the app."""
 
@@ -124,14 +141,19 @@ def _local(v):
 
 
 # ------------------------------------------------------------------ lists
-def filters() -> dict:
+def filters(kind: str | None = None) -> dict:
+    """kind: 'wl' = water leak runs only, 'ts' = the others, None = all."""
+    where, kp = _kind(kind)
+    v12 = schema_v12() if kind == "wl" else False       # SensorExternalId: database 1.2
+    sid = WL_SENSOR_ID_SQL if v12 else SENSOR_ID_SQL
     rows = _query(
         "SELECT DISTINCT si.SiteName, se.ChannelName, "
-        f"{SENSOR_ID_SQL} AS SensorID "
+        f"{sid} AS SensorID "
         "FROM ta.AnalysisRun AS ar "
         "JOIN ta.Sensor AS se ON se.SensorId = ar.SensorId "
         "JOIN ta.Site AS si ON si.SiteId = se.SiteId "
-        "ORDER BY si.SiteName, se.ChannelName")
+        f"WHERE 1 = 1{where} "
+        "ORDER BY si.SiteName, se.ChannelName", *kp)
     sites = sorted({r["SiteName"] for r in rows if r["SiteName"]})
     # one entry per sensor: the channel name, and the SensorID when the run was saved from a file that has one
     sensors = [{"site": r["SiteName"], "sensor": r["ChannelName"], "sensor_id": r.get("SensorID") or ""}
@@ -140,14 +162,18 @@ def filters() -> dict:
 
 
 def list_runs(first: date | None, last: date | None, site: str | None = None, sensor: str | None = None,
-              sensor_id: str | None = None) -> list[dict]:
+              sensor_id: str | None = None, kind: str | None = None) -> list[dict]:
     a, b = _utc_bounds(first, last)
+    where, kp = _kind(kind)
+    v12 = schema_v12() if kind else False                # SensorExternalId / SensorCategory: database 1.2
+    sid = WL_SENSOR_ID_SQL if (v12 and kind == "wl") else SENSOR_ID_SQL
+    grp = "se.SensorCategory" if v12 else "CAST(NULL AS NVARCHAR(100))"
     rows = _query(
         f"SELECT TOP ({MAX_RUNS}) ar.AnalysisRunId, ar.RunAtUtc, ar.RunBy, ar.Status, ar.AppBuild, "
         "si.SiteName, se.ChannelName, se.UnitSymbol, sf.FileName, ar.ValueColumn, ar.BaselineMethod, "
         "x.Readings, x.FirstReading, x.LastReading, x.Extreme, "
         "(SELECT COUNT(*) FROM ta.Report AS rp WHERE rp.AnalysisRunId = ar.AnalysisRunId) AS Reports, "
-        f"{SENSOR_ID_SQL} AS SensorID "
+        f"{sid} AS SensorID, {grp} AS SensorGroup "
         "FROM ta.AnalysisRun AS ar "
         "JOIN ta.SourceFile AS sf ON sf.SourceFileId = ar.SourceFileId "
         "JOIN ta.Sensor AS se ON se.SensorId = ar.SensorId "
@@ -157,9 +183,9 @@ def list_runs(first: date | None, last: date | None, site: str | None = None, se
         "             FROM ta.AnalysisResult AS r WHERE r.AnalysisRunId = ar.AnalysisRunId) AS x "
         "WHERE (? IS NULL OR ar.RunAtUtc >= ?) AND (? IS NULL OR ar.RunAtUtc < ?) "
         "  AND (? IS NULL OR si.SiteName = ?) AND (? IS NULL OR se.ChannelName = ?) "
-        f"  AND (? IS NULL OR {SENSOR_ID_SQL} = ?) "
+        f"  AND (? IS NULL OR {sid} = ?){where} "
         "ORDER BY ar.RunAtUtc DESC, ar.AnalysisRunId DESC",
-        a, a, b, b, site or None, site or None, sensor or None, sensor or None, sensor_id or None, sensor_id or None)
+        a, a, b, b, site or None, site or None, sensor or None, sensor or None, sensor_id or None, sensor_id or None, *kp)
     out = []
     for r in rows:
         d = _row(r)

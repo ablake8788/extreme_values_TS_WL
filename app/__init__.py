@@ -1,6 +1,8 @@
+import math
 import sys
 from pathlib import Path
 from flask import Flask
+from flask.json.provider import DefaultJSONProvider
 from .config import Config
 from .routes.web import web_bp
 from .routes.api import api_bp
@@ -12,6 +14,40 @@ def _resource_root() -> Path:
     return Path(__file__).resolve().parent
 
 
+def _no_nan(obj):
+    """NaN / Infinity -> None (JSON null; the page shows NA): they are not valid JSON and the
+    browser refuses the whole answer ("Unexpected token 'N' ... is not valid JSON"), e.g. Max |Z|
+    of a series that never changes (WL Open leaks = all 0)."""
+    if isinstance(obj, float):
+        return None if (math.isnan(obj) or math.isinf(obj)) else obj
+    if isinstance(obj, dict):
+        return {k: _no_nan(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_no_nan(v) for v in obj]
+    try:                                             # numpy / pandas numbers
+        import numpy as np
+        if isinstance(obj, np.floating):
+            f = float(obj)
+            return None if (math.isnan(f) or math.isinf(f)) else f
+        if isinstance(obj, np.integer):
+            return int(obj)
+        if isinstance(obj, np.ndarray):
+            return _no_nan(obj.tolist())
+    except ImportError:
+        pass
+    return obj
+
+
+class SafeJSONProvider(DefaultJSONProvider):
+    """Every JSON answer is valid JSON: NaN / Infinity become null (checked only when present)."""
+
+    def dumps(self, obj, **kwargs):
+        try:
+            return super().dumps(obj, allow_nan=False, **kwargs)
+        except ValueError:
+            return super().dumps(_no_nan(obj), allow_nan=False, **kwargs)
+
+
 def create_app(config_class=Config):
     root = _resource_root()
     app = Flask(
@@ -19,6 +55,7 @@ def create_app(config_class=Config):
         template_folder=str(root / "templates"),
         static_folder=str(root / "static"),
     )
+    app.json = SafeJSONProvider(app)
     app.config.from_object(config_class)
     Config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     app.register_blueprint(web_bp)

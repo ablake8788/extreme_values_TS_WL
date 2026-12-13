@@ -81,7 +81,10 @@
     html.wl-embedded .busy-mask, html.wl-embedded .em-mask {
       top: var(--wl-top, 0px) !important; bottom: auto !important; height: var(--wl-h, 100vh) !important; }
     html.wl-embedded .busy-card { bottom: calc(var(--wl-bottom, 0px) + 58px) !important; }
-    html.wl-embedded .em-toast { bottom: calc(var(--wl-bottom, 0px) + 18px) !important; }`;
+    html.wl-embedded .em-toast { bottom: calc(var(--wl-bottom, 0px) + 18px) !important; }
+    body[data-view=history] .ti-rail { display: none !important; }
+    body[data-view=history] .ti-shell { display: block !important; }
+    body[data-view=history] #historyPanel .hi-sid { max-width: 320px; font-family: inherit; font-size: inherit; }`;
   document.head.appendChild(st);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();

@@ -243,7 +243,34 @@ def _flat_y(ax):
     ax.yaxis.line.set_color((1, 1, 1, 0))
 
 
+MAX_LEGEND_SERIES = 8      # more sensors than this: the legend names the first ones + "N more"
+
+
+def _is_series_line(h) -> bool:
+    """A legend entry for one sensor / series (a solid line, no marker) - not a state, band or note."""
+    return (isinstance(h, Line2D) and h.get_linestyle() in ("-", "solid")
+            and h.get_marker() in (None, "None", "", " "))
+
+
+def cap_legend(handles, labels=None, limit: int = MAX_LEGEND_SERIES):
+    """A legend with hundreds of sensors (e.g. WL All sensors: 298) covered the whole chart: keep
+    the first `limit` series, one "+ N more sensors" entry and every other entry (states, bands ...).
+    With labels: returns (handles, labels) for ax.legend(h, labels); without: the handles."""
+    labels = list(labels) if labels is not None else [h.get_label() for h in handles]
+    series = [i for i, h in enumerate(handles) if _is_series_line(h)]
+    if len(series) <= limit:
+        return (list(handles), labels) if labels is not None else list(handles)
+    drop = set(series[limit:])
+    keep = [i for i in range(len(handles)) if i not in drop]
+    more = Line2D([], [], color="#9aa5b1", lw=2.5, label=f"+ {len(drop):,} more sensors (one ribbon each)")
+    pos = series[limit - 1] + 1                    # right after the last series kept
+    hs = [handles[i] for i in keep if i < pos] + [more] + [handles[i] for i in keep if i >= pos]
+    ls = [labels[i] for i in keep if i < pos] + [more.get_label()] + [labels[i] for i in keep if i >= pos]
+    return hs, ls
+
+
 def _legend(fig_or_ax, handles, loc="upper left", ncol=4, anchor=None, fs=7.5):
+    handles, _ = cap_legend(handles, [h.get_label() for h in handles])
     kw = dict(loc=loc, ncol=ncol, fontsize=fs, frameon=False, handlelength=1.4, columnspacing=1.2)
     if anchor is not None:
         kw["bbox_to_anchor"] = anchor
@@ -265,7 +292,7 @@ STATE_COLORS = {
 }
 
 
-def analysis_chart(table: pd.DataFrame, value_label: str, ext_params) -> bytes:
+def analysis_chart(table: pd.DataFrame, value_label: str, ext_params, note: str = "") -> bytes:
     t = table.copy()
     t["Timestamp"] = pd.to_datetime(t["Timestamp"], errors="coerce")
     is_dt = t["Timestamp"].notna().any()
@@ -296,7 +323,10 @@ def analysis_chart(table: pd.DataFrame, value_label: str, ext_params) -> bytes:
             _band(ax, x[a:b], t["LowerLimit"].iloc[a:b], t["UpperLimit"].iloc[a:b], yb=1.0)
     handles = []
     for (a, b, label, color), y0 in zip(blocks, lanes):
-        _ribbon(ax, x[a:b], v[a:b], depth=0.2 if len(blocks) == 1 else 0.12, color=color, floor=floor, y0=y0)
+        # several sensors: no curtain down to the floor - stacked one behind the other they shade the
+        # bottom of the chart dark
+        _ribbon(ax, x[a:b], v[a:b], depth=0.2 if len(blocks) == 1 else 0.12, color=color, floor=floor, y0=y0,
+                curtain=len(blocks) == 1)
         handles.append(Line2D([], [], color=color, lw=2.5, label=label))
     if has_band:
         handles.append(Patch(color=BAND, label="Normal range (upper/lower limit)"))
@@ -337,10 +367,10 @@ def analysis_chart(table: pd.DataFrame, value_label: str, ext_params) -> bytes:
     _legend(fig, handles, loc="upper left", ncol=min(len(handles), 4), anchor=(0.015, 0.935))
     if ref:                              # the gap between outside and the value, written under the chart
         from app.services.report_generator import gap_note, outside_gap_stats
-        note = gap_note(outside_gap_stats(table, value_label))
-        if note:
-            return _png(fig, note)
-    return _png(fig)
+        gap = gap_note(outside_gap_stats(table, value_label))
+        if gap:
+            return _png(fig, "\n".join(x for x in (gap, note) if x))
+    return _png(fig, note or None)
 
 
 # report_docx._chart_daily (AI Word report: typical daily cycle)

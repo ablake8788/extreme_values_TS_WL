@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
 </head>
-<body{% if wl %} class="wl-mode" data-mode="wl"{% endif %}>
+<body{% if wl %} class="wl-mode" data-mode="wl" data-view="{{ wl_view or 'analysis' }}"{% endif %}>
 <header>
   <div>
     <span class="eyebrow">TIME-SERIES ANALYTICS</span>

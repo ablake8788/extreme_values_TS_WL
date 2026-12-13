@@ -92,11 +92,11 @@ def daily_overview(df,gaps,path=None,unit=''):
                 oa.plot(od.index,od.values,color=REFERENCE_COLOR,lw=1.6,ls=REF_STYLES[k%len(REF_STYLES)],
                         label=f"{ref} (daily mean)"+(f" - {lab.split(' · ')[0]}" if len(ser)>1 and lab else ''))
         if oa is not a1:
-            h1,l1=a1.get_legend_handles_labels(); h2,l2=oa.get_legend_handles_labels(); a1.legend(h1+h2,l1+l2,loc='upper left',ncol=3,fontsize=8)
+            h1,l1=a1.get_legend_handles_labels(); h2,l2=oa.get_legend_handles_labels(); a1.legend(*charts3d.cap_legend(h1+h2,l1+l2),loc='upper left',ncol=3,fontsize=8)
     for g in gaps.itertuples(index=False):
         if g.hours>=6: a1.axvspan(g.frm,g.to,color='#fbe3d6',lw=0)
-    a1.set_title(f'Daily value ({unit})'); a1.legend(loc='upper left',ncol=3,fontsize=8)
-    a1.plot([],[],color='#fbe3d6',lw=6,label='Data gap (6 h or more)'); a1.legend(loc='upper left',ncol=3,fontsize=8)
+    a1.set_title(f'Daily value ({unit})'); a1.legend(*charts3d.cap_legend(*a1.get_legend_handles_labels()),loc='upper left',ncol=3,fontsize=8)
+    a1.plot([],[],color='#fbe3d6',lw=6,label='Data gap (6 h or more)'); a1.legend(*charts3d.cap_legend(*a1.get_legend_handles_labels()),loc='upper left',ncol=3,fontsize=8)
     a2.bar(e.index,e['State']*ivl,width=0.85,color=BLUE,label='Persistent')
     a2.bar(e.index,e['ConfirmedShiftFlag']*ivl,bottom=e['State']*ivl,width=0.85,color=ORANGE,label='Confirmed shift')
     a2.set_title('Hours in Persistent and Confirmed-shift states per day'); a2.legend(loc='upper left',ncol=2,fontsize=8); a2.set_ylabel('hours')
@@ -160,5 +160,5 @@ def month_detail(s,gaps,path=None,title='',unit=''):
     hh,ll=ax.get_legend_handles_labels()
     if oax is not ax:
         h2,l2=oax.get_legend_handles_labels(); hh+=h2; ll+=l2
-    ax.legend(hh,ll,loc='upper center',bbox_to_anchor=(0.5,-0.12),ncol=5,fontsize=8)
+    ax.legend(*charts3d.cap_legend(hh,ll),loc='upper center',bbox_to_anchor=(0.5,-0.12),ncol=5,fontsize=8)
     fig.tight_layout(); return _fin(fig,path,'Pale orange background = data gap. Orange strip at the bottom = readings in a Confirmed/Materialized Shift.')

@@ -231,7 +231,8 @@ def _chart_overview(d: pd.DataFrame, f, units) -> bytes:
         handles.append(Patch(color="#fdf1de")); labels.append("Abnormality")
     if f["data_gaps"]:
         handles.append(Patch(color="#e6eaee")); labels.append("Data gap")
-    ax.legend(handles, labels, loc="lower left", fontsize=7, ncol=4, frameon=False)
+    from app.services.charts3d import cap_legend      # hundreds of sensors: first ones + "N more"
+    ax.legend(*cap_legend(handles, labels), loc="lower left", fontsize=7, ncol=4, frameon=False)
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
     ax.set_ylabel(units or "Value")
     for s in ("top", "right"): ax.spines[s].set_visible(False)

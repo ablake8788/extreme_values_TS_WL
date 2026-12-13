@@ -25,6 +25,10 @@
   const DEFAULT_SITE = '';                     // Site at the start and after Refresh: All sites (runs are saved per real site)
   let panel = null, built = false, runs = [], selected = null, periods = null, last = null;
   let ticked = [];                          // runs ticked for one report & chart each (e.g. one per sensor)
+  // /wl?view=history (inside the WL History tab): the same page for water leak runs only;
+  // the main page's TS History lists the other runs
+  const WL = !!(document.body && document.body.dataset.mode === 'wl');
+  const KIND = WL ? 'wl' : 'ts';
 
   function css() {
     if (document.getElementById('historyCss')) return;
@@ -157,8 +161,8 @@
   async function build() {
     built = true;
     panel.innerHTML = `
-      <h2>TS History</h2>
-      <p class="hi-intro">Analyses saved with <b>Save to history</b>. Choose the run date, click a run, choose the report period,
+      <h2>${WL ? 'Saved water leak runs' : 'TS History'}</h2>
+      <p class="hi-intro">${WL ? 'Water leak analyses' : 'Analyses'} saved with <b>Save to history</b>. Choose the run date, click a run, choose the report period,
         then <b>Show report &amp; chart</b> - the same report as <i>Generate report &amp; chart</i>, rebuilt from the saved results.</p>
       <div class="hi-bar">
         <label class="hi-f"><span>Run date</span><select data-hi="period"></select></label>
@@ -170,7 +174,7 @@
       </div>
       <p class="hi-msg" data-hi="msg" role="status"></p>
       <div class="hi-wrap"><table>
-        <thead><tr><th title="Tick several runs to see one report and chart per run">&#x2713;</th><th>Run</th><th>Saved</th><th>Site</th><th>Sensor</th><th>SensorID</th><th>File</th><th>Data from</th><th>Data to</th>
+        <thead><tr><th title="Tick several runs to see one report and chart per run">&#x2713;</th><th>Run</th><th>Saved</th><th>Site</th><th>${WL ? 'Value' : 'Sensor'}</th><th>${WL ? 'Sensor' : 'SensorID'}</th><th>File</th><th>Data from</th><th>Data to</th>
           <th>Readings</th><th>Extreme</th><th>Reports</th><th>By</th></tr></thead>
         <tbody data-hi="runs"><tr><td colspan="13">Loading...</td></tr></tbody></table></div>
       <div class="hi-count" data-hi="count"></div>
@@ -201,7 +205,7 @@
         msg('The history database is switched off - set [history] enabled = true in config.local.ini and restart the app.', 'error');
         return;
       }
-      const f = await getJson('/api/history/filters');
+      const f = await getJson('/api/history/filters?kind=' + KIND);
       window.TAL_historyFilters = f;
       q('[data-hi=period]').innerHTML = f.periods.map((p) => `<option value="${p.key}">${esc(p.label)}</option>`).join('');
       q('[data-hi=site]').innerHTML = '<option value="">All sites</option>' + f.sites.map((s) => `<option>${esc(s)}</option>`).join('');
@@ -251,6 +255,12 @@
     prog = null; progDraw();
   }
 
+  // the sensor column: SensorID (TS) or sensor group - sensor name (WL)
+  function sidText(r) {
+    if (!WL) return r.SensorID || '';
+    return [r.SensorGroup, r.SensorID].filter(Boolean).join(' - ');
+  }
+
   function fillSensors() {
     const f = window.TAL_historyFilters || { sensors: [] };
     const site = q('[data-hi=site]').value;
@@ -264,7 +274,8 @@
       if (seen.has(value)) return;
       seen.add(value);
       const twin = list.some((o) => o !== s && o.sensor === s.sensor && (o.sensor_id || '') !== (s.sensor_id || '') || (o.sensor === s.sensor && o.site !== s.site));
-      const label = s.sensor + (s.sensor_id ? ` · SensorID ${s.sensor_id.slice(0, 8)}…` : '') + (!site && twin ? ` (${s.site})` : '');
+      const label = (WL ? (s.sensor_id || s.sensor) + (s.sensor_id ? ` · ${s.sensor}` : '')
+        : s.sensor + (s.sensor_id ? ` · SensorID ${s.sensor_id.slice(0, 8)}…` : '')) + (!site && twin ? ` (${s.site})` : '');
       opts.push({ value, label, site: s.site });
     });
     opts.sort((a, b) => a.label.localeCompare(b.label));
@@ -295,6 +306,7 @@
       p.set('sensor', v.sensor);
       if (v.id) p.set('sensor_id', v.id);
     }
+    p.set('kind', KIND);
     msg('Reading the saved runs...');
     try {
       const d = await getJson('/api/history/runs?' + p.toString());
@@ -307,7 +319,7 @@
         tb.innerHTML = runs.map((r) => `<tr data-run="${r.AnalysisRunId}"${ticked.includes(r.AnalysisRunId) ? ' class="on"' : ''}>
           <td><input type="checkbox" data-tick="${r.AnalysisRunId}" title="Tick several runs: one report and chart each"${ticked.includes(r.AnalysisRunId) ? ' checked' : ''}></td>
           <td class="num">#${r.AnalysisRunId}</td><td>${esc(minute(r.RunAt))}</td><td>${esc(r.SiteName)}</td><td>${esc(r.ChannelName)}</td>
-          <td class="file hi-sid" title="${esc(r.SensorID || '')}">${esc(r.SensorID || '')}</td>
+          <td class="file hi-sid" title="${esc(sidText(r))}">${esc(sidText(r))}</td>
           <td class="file" title="${esc(r.FileName)}">${esc(r.FileName)}</td><td>${esc(day(r.FirstReading))}</td><td>${esc(day(r.LastReading))}</td>
           <td class="num">${fmtN(r.Readings)}</td><td class="num">${fmtN(r.Extreme)}</td><td class="num">${fmtN(r.Reports)}</td>
           <td>${esc(r.RunBy || '')}</td></tr>`).join('');
@@ -560,7 +572,7 @@
     const md = typeof window.markdownToHtml === 'function' ? window.markdownToHtml(d.markdown)
       : `<pre style="white-space:pre-wrap">${esc(d.markdown)}</pre>`;
     host.innerHTML = `
-      <h3>${d.run.color ? `<i class="hi-sw" style="background:${d.run.color}"></i>` : ''}Run #${d.run.id} - ${esc(d.run.site || '')}${d.run.sensor ? ' - ' + esc(d.run.sensor) : ''}${d.run.sensor_id ? ` <small class="hi-sidh">SensorID ${esc(d.run.sensor_id)}</small>` : ''}</h3>
+      <h3>${d.run.color ? `<i class="hi-sw" style="background:${d.run.color}"></i>` : ''}Run #${d.run.id} - ${esc(d.run.site || '')}${d.run.sensor ? ' - ' + esc(d.run.sensor) : ''}${d.run.sensor_id ? ` <small class="hi-sidh">${WL ? '' : 'SensorID '}${esc(d.run.sensor_id)}</small>` : ''}</h3>
       <p class="hi-intro">${esc(day(d.first))} to ${esc(day(d.last))} &middot; ${esc(d.run.file || '')} &middot; saved ${esc(minute(d.run.run_at))}${d.run.by ? ' by ' + esc(d.run.by) : ''}</p>
       <div class="hi-cards">
         ${card(fmtN(n), 'Readings analysed')}
@@ -568,7 +580,7 @@
         ${card(fmtN(s.persistent_periods), 'Persistent')}
         ${card(fmtN(s.confirmed_shift_periods), 'Confirmed shift')}
         ${card(fmtN(s.abnormal_change_periods), 'Abnormal change')}
-        ${card(s.max_abs_zscore == null ? '-' : Number(s.max_abs_zscore).toFixed(2), 'Peak |Z|')}
+        ${card(s.max_abs_zscore == null ? 'NA' : Number(s.max_abs_zscore).toFixed(2), 'Peak |Z|')}
       </div>
       <div class="hi-files">${(d.reports || []).map((r, i) => `<div class="hi-file" data-i="${i}">
           <span class="hi-name">${esc(r.filename)} <small>${Math.max(1, Math.round(r.size / 1024)).toLocaleString()} KB</small></span>
@@ -699,13 +711,28 @@
 
   // ------------------------------------------------------------------ start
   function start() {
-    if (document.body.dataset.mode === 'wl') return;   // the WL Analysis page (/wl) has no tabs of its own
+    if (WL) {                       // /wl has no tabs of its own; /wl?view=history is the WL History page
+      if (document.body.dataset.view === 'history') startWlHistory();
+      return;
+    }
     css();
     tabs();
     let tab = 'analysis';
     try { tab = sessionStorage.getItem('talTab') || 'analysis'; } catch (e) { /* storage off */ }
     if (tab === 'history' || tab === 'utility' || WL_TABS.includes(tab)) show(tab);
   }
+  function startWlHistory() {
+    css();
+    const main = document.querySelector('main');
+    if (!main) return;
+    panel = document.createElement('section');
+    panel.className = 'panel';
+    panel.id = 'historyPanel';
+    main.appendChild(panel);
+    document.body.classList.add('tal-tab-history');      // hides the analysis sections (css above)
+    build();
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.TAL_history = { show };
 })();

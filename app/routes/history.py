@@ -131,11 +131,17 @@ def _read_error(exc):
     return jsonify({"error": "Could not read the history database: " + str(exc)[:300]}), 502
 
 
+def _kind_arg():
+    """?kind=wl: water leak runs only (WL History); ?kind=ts: the others (TS History); none: all."""
+    k = (request.args.get("kind") or "").strip().lower()
+    return k if k in ("wl", "ts") else None
+
+
 @history_bp.get("/filters")
 def filters():
     from app.services import history_reader as hr
     try:
-        return jsonify(hr.filters())
+        return jsonify(hr.filters(_kind_arg()))
     except Exception as exc:
         return _read_error(exc)
 
@@ -146,7 +152,8 @@ def runs():
     a = request.args
     try:
         first, last = hr.period_range(a.get("period") or "30d", a.get("from"), a.get("to"))
-        rows = hr.list_runs(first, last, a.get("site") or None, a.get("sensor") or None, a.get("sensor_id") or None)
+        rows = hr.list_runs(first, last, a.get("site") or None, a.get("sensor") or None, a.get("sensor_id") or None,
+                            _kind_arg())
     except Exception as exc:
         return _read_error(exc)
     return jsonify({"runs": rows, "from": first.isoformat() if first else None,

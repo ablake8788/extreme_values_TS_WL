@@ -55,6 +55,33 @@ def series_blocks(table: pd.DataFrame) -> list:
     return out
 
 
+MAX_CHART_SERIES = 8   # the report chart draws at most this many sensors (WL All sensors: 298 made it a dark block)
+
+
+def chart_table(table: pd.DataFrame, limit: int = MAX_CHART_SERIES) -> tuple[pd.DataFrame, str]:
+    """(rows to draw, note under the chart). With more sensors than `limit`, only the `limit` sensors
+    with the most extreme readings (then the highest peak) are drawn, in their original order;
+    the note says so. The report text and tables still cover every sensor."""
+    blocks = series_blocks(table)
+    if len(blocks) <= limit:
+        return table, ""
+    v = pd.to_numeric(table["Value"], errors="coerce").to_numpy(float)
+    ext = table["ExtremeFlag"].fillna(0).astype(float).to_numpy() if "ExtremeFlag" in table.columns else np.zeros(len(table))
+    def score(k):
+        a, b = blocks[k][0], blocks[k][1]
+        peak = np.nanmax(np.abs(v[a:b])) if b > a and np.isfinite(v[a:b]).any() else 0.0
+        return (float(ext[a:b].sum()), float(peak))
+    keep = sorted(sorted(range(len(blocks)), key=score, reverse=True)[:limit])
+    rows = np.concatenate([np.arange(blocks[k][0], blocks[k][1]) for k in keep])
+    sub = table.iloc[rows].copy()
+    groups = table.attrs.get("series_groups") or []
+    sub.attrs = dict(table.attrs)
+    sub.attrs["series_groups"] = [groups[k] for k in keep]
+    note = (f"Chart: the {limit} of {len(blocks):,} sensors with the most extreme readings. "
+            "Choose one sensor or sensor group to see the others; the report covers all sensors.")
+    return sub, note
+
+
 def _norm_name(c) -> str:
     return "".join(ch for ch in str(c).lower() if ch.isalnum())
 
@@ -214,8 +241,9 @@ def render_chart_png(table: pd.DataFrame, value_label: str, ext_params) -> bytes
     """Renders the value series with upper/lower bands and state-colored
     points, matching the style used in the manual analysis report. Returns
     raw PNG bytes."""
+    table, many_note = chart_table(table)        # hundreds of sensors: the most extreme ones only
     if charts3d.enabled():
-        _png3d = charts3d.run('render_chart_png', charts3d.analysis_chart, table, value_label, ext_params)
+        _png3d = charts3d.run('render_chart_png', charts3d.analysis_chart, table, value_label, ext_params, many_note)
         if _png3d:
             return _png3d
     t = table.copy()
@@ -295,9 +323,13 @@ def render_chart_png(table: pd.DataFrame, value_label: str, ext_params) -> bytes
         if ref_ax is not None and ref_ax is not ax:
             h2, l2 = ref_ax.get_legend_handles_labels()
             h, lab = h + h2, lab + l2
+        from app.services.charts3d import cap_legend    # hundreds of sensors: first ones + "N more"
+        h, lab = cap_legend(h, lab)
         ax.legend(h, lab, loc="upper left", fontsize=8.5, framealpha=0.9, ncol=2)
+    if many_note:
+        fig.text(0.01, 0.005, many_note, fontsize=7.5, color="#5d6975", ha="left", va="bottom")
 
-    plt.tight_layout()
+    plt.tight_layout(rect=(0, 0.035, 1, 1) if many_note else None)
     buf = io.BytesIO()
     plt.savefig(buf, format="png", facecolor=fig.get_facecolor())
     plt.close(fig)
@@ -554,6 +586,8 @@ def generate_markdown_report(table: pd.DataFrame, summary: dict, ext_params, chg
             v = "<br>".join(" · ".join(str(x) for x in (g.get("group"), g.get("sensor_id") and f"SensorID {g['sensor_id']}") if x)
                             + f" ({int(g.get('row_count') or 0):,} readings, {int(g.get('extreme_periods') or 0):,} extreme)"
                             for g in v)
+        if v is None or (isinstance(v, float) and (math.isnan(v) or math.isinf(v))):
+            v = "NA"                       # no value, e.g. Max |Z| of a series that never changes
         lines.append(f"| {label} | {v} |")
     lines.append("")
     lines.append("---")

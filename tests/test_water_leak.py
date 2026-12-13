@@ -129,3 +129,45 @@ def test_save_all_sensors_stores_the_file_once(tmp_path, monkeypatch):
     assert all(o["file_content_in"] == files[0]["SourceFileId"] for o in others)
     assert all(f["FileSizeBytes"] == files[0]["FileSizeBytes"] for f in files)
     assert len(fake.rows("ta.AnalysisResult")) == 3 * 6
+
+
+def test_constant_series_gives_valid_json_with_na(tmp_path, monkeypatch):
+    """Open leaks is 0 every day for a sensor: Max |Z| is NaN - the answers must still be valid
+    JSON (null, shown as NA), not 'NaN' that the browser refuses."""
+    import json
+    monkeypatch.setattr(Config, "UPLOAD_DIR", tmp_path)
+    c = create_app().test_client()
+    with open(incident_file(tmp_path / "src.xlsx", ROWS), "rb") as f:
+        d = c.post("/api/wl/upload", data={"file": (io.BytesIO(f.read()), "leaks.xlsx")}).get_json()
+    body = {"token": d["token"], "timestamp_column": "DateTime", "value_column": "Open leaks",
+            "filters": {"Sensor name": "101-bath"}}
+    for url in ("/api/analyze", "/api/report"):
+        r = c.post(url, json=body)
+        assert r.status_code == 200
+        x = json.loads(r.get_data(as_text=True), parse_constant=lambda name: pytest.fail(f"{url}: {name} in JSON"))
+    a = c.post("/api/analyze", json=body).get_json()
+    assert a["summary"]["max_abs_zscore"] is None
+    assert "| Max Abs Zscore | NA |" in x["markdown"]
+
+
+def test_history_lists_wl_and_ts_runs_apart(monkeypatch):
+    """WL History asks for kind=wl (value Leak minutes ...), TS History for kind=ts (all others)."""
+    from app.services import history_reader as hr
+    seen = []
+    monkeypatch.setattr(hr, "_query", lambda sql, *p: seen.append((sql, p)) or [])
+    monkeypatch.setattr(hr, "schema_v12", lambda: True)
+    c = create_app().test_client()
+    assert c.get("/api/history/filters?kind=wl").status_code == 200
+    sql, p = seen[-1]
+    assert "ar.ValueColumn IN (?, ?, ?, ?)" in sql and p == hr.WL_VALUE_COLUMNS and "se.SensorExternalId" in sql
+    assert c.get("/api/history/runs?period=all&kind=wl&sensor_id=1703-bathroom1-leaksensor").status_code == 200
+    sql, p = seen[-1]
+    assert "ar.ValueColumn IN (?, ?, ?, ?)" in sql and p[-4:] == hr.WL_VALUE_COLUMNS
+    assert "1703-bathroom1-leaksensor" in p and "se.SensorExternalId = ?" in sql
+    c.get("/api/history/runs?period=all&kind=ts")
+    assert "ar.ValueColumn NOT IN (?, ?, ?, ?)" in seen[-1][0]
+    c.get("/api/history/runs?period=all")                          # no kind: every run, as before
+    assert "ValueColumn IN" not in seen[-1][0] and "ValueColumn NOT IN" not in seen[-1][0]
+    assert tuple(hr.WL_VALUE_COLUMNS) == tuple(wl.VALUE_COLUMNS)
+    page = c.get("/wl?view=history").get_data(as_text=True)
+    assert 'data-view="history"' in page

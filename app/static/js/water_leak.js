@@ -12,7 +12,8 @@
  * leak incident file, choose the site / sensor group / sensor, set the parameters, run the
  * analysis, results, Generate report & chart - everything the Analysis tab has, with its own
  * data (the TS Analysis tab keeps its own file and results). The frame is as tall as its page.
- * WL History and WL Utility are placeholders for now.
+ * WL History is the TS History page for water leak runs only (/wl?view=history), in a frame the same way.
+ * WL Utility is a placeholder for now.
  */
 (function () {
   'use strict';
@@ -29,7 +30,9 @@
     wl_history: {
       id: 'wlHistoryPanel',
       title: 'Water leak - History',
-      intro: 'Water leak analyses saved to the history database: choose a run, then show its report and chart.',
+      intro: 'Water leak analyses saved with Save to history on WL Analysis: choose the run date, site and sensor, ' +
+        'click a run (or tick several), choose the report period, then Show report & chart.',
+      frame: '/wl?view=history',
     },
     wl_utility: {
       id: 'wlUtilityPanel',
@@ -78,13 +81,13 @@
       (page.frame ? `<iframe class="wl-frame" title="${page.title}" src="${page.frame}"></iframe>`
         : '<div class="wl-todo">This page is being built.</div>');
     const frame = panel.querySelector('iframe');
-    if (frame) fitFrame(frame);
+    if (frame) fitFrame(frame, tab);
   }
 
   // The frame is as tall as its page, so the whole tab scrolls as one page (no box with its
   // own scroll bar). Its dialogs and progress cards (fixed inside the frame) are kept in the
   // part of the frame that is on screen: --wl-top / --wl-h / --wl-bottom (see wl_mode.js).
-  function fitFrame(frame) {
+  function fitFrame(frame, tab) {
     const update = () => {
       let doc;
       try { doc = frame.contentDocument; } catch (e) { return; }
@@ -110,7 +113,7 @@
     });
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
-    document.querySelectorAll('#talTabs [data-tab="wl_analysis"]').forEach((b) => b.addEventListener('click', () => requestAnimationFrame(update)));
+    document.querySelectorAll(`#talTabs [data-tab="${tab}"]`).forEach((b) => b.addEventListener('click', () => requestAnimationFrame(update)));
     setInterval(update, 700);
   }
 
