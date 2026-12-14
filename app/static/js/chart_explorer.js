@@ -51,7 +51,7 @@
       ref: '',      // the file's outside temperature column, drawn in bright red when the results have it
       layout: null, // last drawn geometry
       title: '',    // site / sensor of this chart when the results hold several ("All sites")
-    color: '',    // its line colour (one bright colour per site / sensor, as in the report charts)
+    color: '',    // its line color (one bright color per site / sensor, as in the report charts)
     series: null, // several sensors in one chart (History summary): [{label, color, value, ma, up, lo, flag, state, z}]
     };
 
@@ -948,7 +948,7 @@
     return charts[k];
   }
 
-  // the same bright colours as the report charts (report_generator.SERIES_COLORS)
+  // the same bright colors as the report charts (report_generator.SERIES_COLORS)
   const SERIES_COLORS = ['#1f6feb', '#0ca678', '#f08c00', '#d6336c', '#7048e8', '#0b7285'];
 
   // results -> parts: one per site / sensor (summary.series, from files with Site / SensorID

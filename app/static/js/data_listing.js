@@ -7,7 +7,7 @@
  *   - shows category columns from the file, such as Day/Night
  *   - filters by Day/Night (and any other category column) and by State
  *   - pages through the rows (fast even with 40,000+ readings)
- *   - summarises readings and extremes per Day/Night value
+ *   - summarizes readings and extremes per Day/Night value
  *   - exports the filtered rows to CSV
  *   - jumps the chart to a reading when you click its row
  */
@@ -373,7 +373,7 @@
       blob = await window.XlsxExport.fromRecords(out, { columns: cols, sheetName: 'Listing', extraSheets: extra, about: [
         ['Exported', new Date().toLocaleString()], ['Source file', source],
         ['State filter', S.stateFilter === 'all' ? 'All states' : S.stateFilter],
-        ...filters, ['Rows', out.length], ['Analysed rows in the listing', S.filtered.length],
+        ...filters, ['Rows', out.length], ['Analyzed rows in the listing', S.filtered.length],
         ['Removed readings included (State = Removed (time gap))', removed.length],
         ['Rows before filtering', S.rows.length]] });
     } finally {

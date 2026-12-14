@@ -93,7 +93,7 @@ def _anomaly_score(ext_in_tr: float, rd_in_tr: float, ext_pct: float) -> float:
 
 def evaluate(timestamps, values, result, ext, chg, weights, units=""):
     """All numbers and scores of the evaluation (no document).
-    "All sites" (several sensors): each sensor is evaluated on its own, as it was analysed;
+    "All sites" (several sensors): each sensor is evaluated on its own, as it was analyzed;
     an area's score is the average over the sensors, and m["per_sensor"] keeps each one's."""
     from app.services.extreme_change_engine import split_by_group
     parts = split_by_group(timestamps, values, result)
@@ -320,7 +320,7 @@ def build_evaluation(timestamps, values, result, ext, chg, weights, *, location=
     for row, v in zip(tb.rows[1:], [*S.values(), (m["overall"], "")]):
         _shade(row.cells[1], _score_fill(float(v[0])))
     if m.get("per_sensor"):
-        B.p("This file holds several sensors. Each sensor was analysed, recalculated and scored on its own; the scores "
+        B.p("This file holds several sensors. Each sensor was analyzed, recalculated and scored on its own; the scores "
             "above are the average over the sensors (each sensor's reason after its name).", size=9.5, color=MUTED, italic=True)
         areas = list(S)
         short_area = {"Calculation accuracy": "Calc.", "Transparency": "Transp.", "Data quality (this file)": "Data",

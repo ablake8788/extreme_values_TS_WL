@@ -34,7 +34,7 @@ def _num(v, n=2):
 def build_trends_report(ins: dict, *, location: str = "", units: str = "", source_name: str = "",
                         value_column: str = "Value", qa: list | None = None, series_chart: bytes | None = None,
                         series: list | None = None) -> bytes:
-    """series_chart / series: files with Site / SensorID columns - the readings chart with one colour
+    """series_chart / series: files with Site / SensorID columns - the readings chart with one color
     per site / SensorID, and [{group, sensor_id, row_count, extreme_periods}] for the Summary."""
     u = units or ""
     loc = location or value_column
@@ -86,7 +86,7 @@ def build_trends_report(ins: dict, *, location: str = "", units: str = "", sourc
                + f" - {int(g.get('row_count') or 0):,} readings, {int(g.get('extreme_periods') or 0):,} extreme"]
               for k, g in enumerate(series, 1)])
         if len(series) > 1:
-            B.p("The figures below are for all these sensors together; the chart shows each sensor in its own colour.",
+            B.p("The figures below are for all these sensors together; the chart shows each sensor in its own color.",
                 italic=True, size=9.5)
     if series_chart:
         B.image(series_chart, width_in=6.5)

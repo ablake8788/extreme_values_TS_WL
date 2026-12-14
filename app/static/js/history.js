@@ -120,7 +120,9 @@
       <span class="tal-tab-sep" aria-hidden="true"></span>
       <button type="button" role="tab" data-tab="wl_analysis" aria-selected="false" title="Water leak">WL Analysis</button>
       <button type="button" role="tab" data-tab="wl_history" aria-selected="false" title="Water leak">WL History</button>
-      <button type="button" role="tab" data-tab="wl_utility" aria-selected="false" title="Water leak">WL Utility</button>`;
+      <button type="button" role="tab" data-tab="wl_utility" aria-selected="false" title="Water leak">WL Utility</button>
+      <span class="tal-tab-sep" aria-hidden="true"></span>
+      <button type="button" role="tab" data-tab="summary" aria-selected="false" title="Management report on the TS and WL analytics">Analytics TS &amp; WL Summary</button>`;
     main.insertBefore(bar, main.firstChild);
     panel = document.createElement('section');
     panel.className = 'panel';
@@ -138,6 +140,8 @@
     WL_TABS.forEach((t) => document.body.classList.toggle('tal-tab-' + t, tab === t));
     if (WL_TABS.includes(tab) && window.TAL_waterLeak) window.TAL_waterLeak.build(tab);   // water_leak.js
     if (tab === 'utility' && window.TAL_converter) window.TAL_converter.build();   // converter.js
+    document.body.classList.toggle('tal-tab-summary', tab === 'summary');
+    if (tab === 'summary' && window.TAL_summary) window.TAL_summary.build();   // summary.js
     document.querySelectorAll('#talTabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     try { sessionStorage.setItem('talTab', tab); } catch (e) { /* storage off */ }
     if (hist && !built) build();
@@ -174,7 +178,7 @@
       </div>
       <p class="hi-msg" data-hi="msg" role="status"></p>
       <div class="hi-wrap"><table>
-        <thead><tr><th title="Tick several runs to see one report and chart per run">&#x2713;</th><th>Run</th><th>Saved</th><th>Site</th><th>${WL ? 'Value' : 'Sensor'}</th><th>${WL ? 'Sensor' : 'SensorID'}</th><th>File</th><th>Data from</th><th>Data to</th>
+        <thead><tr><th title="Check several runs to see one report and chart per run">&#x2713;</th><th>Run</th><th>Saved</th><th>Site</th><th>${WL ? 'Value' : 'Sensor'}</th><th>${WL ? 'Sensor' : 'SensorID'}</th><th>File</th><th>Data from</th><th>Data to</th>
           <th>Readings</th><th>Extreme</th><th>Reports</th><th>By</th></tr></thead>
         <tbody data-hi="runs"><tr><td colspan="13">Loading...</td></tr></tbody></table></div>
       <div class="hi-count" data-hi="count"></div>
@@ -317,7 +321,7 @@
         tb.innerHTML = '<tr><td colspan="13">No saved runs in this period - choose a longer Run date, or All.</td></tr>';
       } else {
         tb.innerHTML = runs.map((r) => `<tr data-run="${r.AnalysisRunId}"${ticked.includes(r.AnalysisRunId) ? ' class="on"' : ''}>
-          <td><input type="checkbox" data-tick="${r.AnalysisRunId}" title="Tick several runs: one report and chart each"${ticked.includes(r.AnalysisRunId) ? ' checked' : ''}></td>
+          <td><input type="checkbox" data-tick="${r.AnalysisRunId}" title="Check several runs: one report and chart each"${ticked.includes(r.AnalysisRunId) ? ' checked' : ''}></td>
           <td class="num">#${r.AnalysisRunId}</td><td>${esc(minute(r.RunAt))}</td><td>${esc(r.SiteName)}</td><td>${esc(r.ChannelName)}</td>
           <td class="file hi-sid" title="${esc(sidText(r))}">${esc(sidText(r))}</td>
           <td class="file" title="${esc(r.FileName)}">${esc(r.FileName)}</td><td>${esc(day(r.FirstReading))}</td><td>${esc(day(r.LastReading))}</td>
@@ -425,7 +429,7 @@
       sel.value = 'custom';
       sel.disabled = false; q('[data-hi=show]').disabled = false;
       customRep();
-      msg(`${ids.length} runs ticked - Show report & chart gives one report and chart per run, each in its own colour.`, '', '[data-hi=msg2]');
+      msg(`${ids.length} runs checked - Show report & chart gives one report and chart per run, each in its own color.`, '', '[data-hi=msg2]');
     } catch (e) {
       sel.innerHTML = '<option>-</option>';
       msg(e.message, 'error', '[data-hi=msg2]');
@@ -469,7 +473,7 @@
   }
 
   async function showReport() {
-    // run-number order: the colours match the analysis (first sensor blue, second green, ...)
+    // run-number order: the colors match the analysis (first sensor blue, second green, ...)
     const list = (ticked.length > 1 ? ticked.slice() : (selected ? [selected.AnalysisRunId] : [])).sort((a, b) => a - b);
     if (!list.length || !periods) return;
     const v = q('[data-hi=rperiod]').value;
@@ -503,7 +507,7 @@
         renderSummary(sc, block);
         progSet(step++, 'done', `${sc.runs.length} sensors`);
       }
-      for (let k = 0; k < list.length; k++) {                 // one report & chart per run, in its own colour
+      for (let k = 0; k < list.length; k++) {                 // one report & chart per run, in its own color
         progSet(step, 'run');
         const several = list.length > 1;
         last = await getJson(`/api/history/runs/${list[k]}/report`, {
@@ -514,6 +518,7 @@
         const block = document.createElement('div');
         block.className = 'hi-block';
         out.appendChild(block);
+        last.period_range = { start, end };              // for the run's Cost and savings box
         render(last, block);
         progSet(step++, 'done', `${fmtN((last.summary || {}).row_count)} readings`);
       }
@@ -575,7 +580,7 @@
       <h3>${d.run.color ? `<i class="hi-sw" style="background:${d.run.color}"></i>` : ''}Run #${d.run.id} - ${esc(d.run.site || '')}${d.run.sensor ? ' - ' + esc(d.run.sensor) : ''}${d.run.sensor_id ? ` <small class="hi-sidh">${WL ? '' : 'SensorID '}${esc(d.run.sensor_id)}</small>` : ''}</h3>
       <p class="hi-intro">${esc(day(d.first))} to ${esc(day(d.last))} &middot; ${esc(d.run.file || '')} &middot; saved ${esc(minute(d.run.run_at))}${d.run.by ? ' by ' + esc(d.run.by) : ''}</p>
       <div class="hi-cards">
-        ${card(fmtN(n), 'Readings analysed')}
+        ${card(fmtN(n), 'Readings analyzed')}
         ${card(fmtN(s.extreme_periods) + `<small style="font-size:12px;font-weight:400">${pct('extreme_periods')}</small>`, 'Extreme')}
         ${card(fmtN(s.persistent_periods), 'Persistent')}
         ${card(fmtN(s.confirmed_shift_periods), 'Confirmed shift')}
@@ -599,7 +604,13 @@
       <img class="hi-chart" alt="Chart of run #${d.run.id}" src="data:image/png;base64,${d.chart_png_base64}">
       ${d.rows && d.rows.length ? `<details class="hi-ix" data-hi="ix"><summary>Interactive chart - zoom, pages, extremes, save, email</summary>
         <div class="hi-cx" data-hi="cx"></div></details>` : ''}
-      <div class="hi-find">${md}</div>`;
+      <div class="hi-find">${md}</div>
+      <div class="hi-costs" data-hi="costs"></div>`;
+    // Cost and savings of this run (cost.js), as under the Analysis results
+    if (window.TAL_costs && d.run && d.run.id) {
+      try { window.TAL_costs.forRun(h('[data-hi=costs]'), { id: d.run.id, value_column: d.run.value_column }, d.period_range || {}); }
+      catch (e) { /* never break the report */ }
+    }
 
     host.querySelectorAll('.hi-file').forEach((row) => {
       const r = d.reports[Number(row.dataset.i)];
@@ -694,7 +705,7 @@
         handle = await window.showSaveFilePicker({ suggestedName: r.filename, id: `history-${r.kind}`, startIn: 'documents',
           types: types[r.kind] ? [types[r.kind]] : undefined });
       } catch (e) {
-        if (e && e.name === 'AbortError') { m('Save cancelled.'); return; }
+        if (e && e.name === 'AbortError') { m('Save canceled.'); return; }
         handle = null;
       }
     }
@@ -719,7 +730,7 @@
     tabs();
     let tab = 'analysis';
     try { tab = sessionStorage.getItem('talTab') || 'analysis'; } catch (e) { /* storage off */ }
-    if (tab === 'history' || tab === 'utility' || WL_TABS.includes(tab)) show(tab);
+    if (tab === 'history' || tab === 'utility' || tab === 'summary' || WL_TABS.includes(tab)) show(tab);
   }
   function startWlHistory() {
     css();

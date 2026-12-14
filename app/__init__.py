@@ -56,6 +56,20 @@ def create_app(config_class=Config):
         static_folder=str(root / "static"),
     )
     app.json = SafeJSONProvider(app)
+
+    @app.context_processor
+    def _asset_links():
+        """asset('js/app.js') -> /static/js/app.js?v=<file time>: a changed script or style is loaded again
+        by the browser instead of an old cached copy (after an update, a restart is enough - no Ctrl+F5)."""
+        from flask import url_for
+
+        def asset(filename: str) -> str:
+            try:
+                v = int((Path(app.static_folder) / filename).stat().st_mtime)
+            except OSError:
+                v = 0
+            return url_for("static", filename=filename, v=v)
+        return {"asset": asset}
     app.config.from_object(config_class)
     Config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     app.register_blueprint(web_bp)
@@ -72,6 +86,10 @@ def create_app(config_class=Config):
     app.register_blueprint(converter_bp)
     from .routes.water_leak import wl_bp  # WL tabs: water leak incident files
     app.register_blueprint(wl_bp)
+    from .routes.costs import costs_bp  # Cost and savings panel (TS and WL)
+    app.register_blueprint(costs_bp)
+    from .routes.summary import summary_bp  # Analytics TS & WL Summary tab (report generator + saved summaries)
+    app.register_blueprint(summary_bp)
     from .security import init_security  # web login (server mode only)
     init_security(app)
     return app

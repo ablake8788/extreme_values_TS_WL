@@ -25,7 +25,7 @@ from app.services import file_converter as fc
 
 log = logging.getLogger(__name__)
 
-# template column (normalised) -> what the database calls it
+# template column (normalized) -> what the database calls it
 FIELDS = {
     "site": "SiteName", "sitename": "SiteName",
     "timezone": "Timezone", "tz": "Timezone",
@@ -200,7 +200,7 @@ def prepare(mapping: dict, source_path, source_sheet=None) -> dict:
 
 # ------------------------------------------------------------------ saving a converted file
 def value_columns(path) -> list[str]:
-    """The columns the app could analyse in the converted file (numbers, not time / outside temperature)."""
+    """The columns the app could analyze in the converted file (numbers, not time / outside temperature)."""
     from app.services.data_loader import is_reference_name, read_table
     df = read_table(str(path))
     skip = ("timestamp", "epoch", "datetime", "date", "time")

@@ -90,7 +90,7 @@
       <p class="muted" style="margin-top:-8px">${groups.some((g) => inFile(g.column) > 1 && choice[g.column] !== ALL)
         ? '<button type="button" class="secondary" data-sf="reset" style="padding:3px 10px;margin-right:8px">Show all</button>' : ''}${!several ? 'Every row of this file belongs to this site and sensor.'
         : Object.values(choice).includes(ALL)
-          ? 'All chosen: each site / sensor is analysed on its own (its own limits and extremes) and the results are shown together. Save to history saves one run per sensor.'
+          ? 'All chosen: each site / sensor is analyzed on its own (its own limits and extremes) and the results are shown together. Save to history saves one run per sensor.'
           : `This file holds ${combos.length} site / sensor combinations${sites > 1 ? ` across ${sites} sites` : ''} - choose one, or All to see them together.`}</p>`;
     b.querySelectorAll('.sf-combo').forEach(wire);
     const reset = b.querySelector('[data-sf=reset]');

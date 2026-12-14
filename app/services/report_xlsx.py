@@ -400,7 +400,7 @@ def _ai_items(value):
     return out
 
 
-AI_SECTIONS = [("summary_bullets", "Summary"), ("normal_behavior", "Normal behaviour"),
+AI_SECTIONS = [("summary_bullets", "Summary"), ("normal_behavior", "Normal behavior"),
                ("abnormality_notes", "Abnormal periods"), ("gap_note", "Data gaps"),
                ("minor_observations", "Minor observations"), ("changes", "Rate of change"),
                ("volatility", "Volatility"), ("outside_temperature", "Outside temperature"),
@@ -640,7 +640,7 @@ def build_xlsx_report(raw: pd.DataFrame, facts: dict | None, text, location: str
     title_bar(wg, "Guide", "", 12)
     for col, w in (("A", 3.6), ("B", 28), ("C", 4), ("D", 100)):
         wg.column_dimensions[col].width = w
-    put(wg, "B6", f"This report summarises the Extreme & Change analysis of {site} and gives recommendations and benchmarks for each month.")
+    put(wg, "B6", f"This report summarizes the Extreme & Change analysis of {site} and gives recommendations and benchmarks for each month.")
     put(wg, "B7", "It shows when the readings left their normal range, how long deviations lasted, how often the value changed "
                   "abnormally fast, and how much data is missing.")
     put(wg, "B9", "How to use this report", F(11, True))
@@ -649,7 +649,7 @@ def build_xlsx_report(raw: pd.DataFrame, facts: dict | None, text, location: str
     wg["C12"].fill = _fill(LAB)
     put(wg, "D12", "What is on the tab?", F(10, True), LAB)
     tabs = [("Summary", ["Overview of each month with recommendations, the AI summary, and links to the month tabs."]),
-            ("AI review", ["The written analysis: summary, normal behaviour, abnormal periods, changes, recommendations and limitations."]),
+            ("AI review", ["The written analysis: summary, normal behavior, abnormal periods, changes, recommendations and limitations."]),
             ("Dashboard", ["Charts: monthly measures, events and extremes, time-of-day heatmap and the daily overview."]),
             ("Month tabs", ["● Analysis funnel: extreme share, sustained deviation hours and material changes per day, with the month's rank.",
                             "● Recommendations with this month vs the best and worst month, and more benchmarks (also day vs night).",
@@ -794,7 +794,7 @@ def build_xlsx_report(raw: pd.DataFrame, facts: dict | None, text, location: str
         for k, t_ in enumerate(notes, 38):
             put(wm, f"H{k}", t_, F(9, i=True, color=NOTE))
         put(wm, "B42", "Readings against the normal range", F(11, True))
-        put(wm, "B43", "Grey band = normal range (moving average ± K_E·σ). Dots outside it are Extreme readings: orange = upper, blue = lower.",
+        put(wm, "B43", "Gray band = normal range (moving average ± K_E·σ). Dots outside it are Extreme readings: orange = upper, blue = lower.",
             F(9, i=True, color=NOTE))
         png = charts.month_detail(sm, gaps, title=f"{mlong[m]}: readings and normal range" + (f" ({unit})" if unit else ""), unit=unit)
         place_png(wm, png, "B44", 1150)

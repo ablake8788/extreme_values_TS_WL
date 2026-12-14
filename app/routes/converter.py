@@ -138,7 +138,8 @@ def preview():
     data = request.get_json(force=True) or {}
     _, res = _run(data, limit=int(data.get("rows") or 15))
     return jsonify({"columns": res["columns"], "units": res["units"],
-                    "rows": [[fc._show(v) for v in r] for r in res["rows"]], "source_rows": res["source_rows"]})
+                    "rows": [[fc._show(v) for v in r] for r in res["rows"]], "source_rows": res["source_rows"],
+                    "grouped": res.get("grouped")})
 
 
 @converter_bp.post("/convert")
@@ -157,7 +158,7 @@ def convert():
     target = folder / name
     if target.exists() and not data.get("overwrite"):
         return jsonify({"exists": True, "saved_to": str(target),
-                        "error": f"{name} already exists in {folder} - tick Replace or change the name."}), 409
+                        "error": f"{name} already exists in {folder} - check Replace or change the name."}), 409
     try:
         fc.write_xlsx(res, target, tpl_path, copy_sheets=data.get("copy_sheets", True) is not False)
     except OSError as exc:

@@ -171,3 +171,101 @@ def test_history_lists_wl_and_ts_runs_apart(monkeypatch):
     assert tuple(hr.WL_VALUE_COLUMNS) == tuple(wl.VALUE_COLUMNS)
     page = c.get("/wl?view=history").get_data(as_text=True)
     assert 'data-view="history"' in page
+
+
+def test_costs_water_leak_and_files(tmp_path, monkeypatch):
+    """Cost and savings for a WL run: water + incident cost per sensor, ranked repairs, Word / Excel."""
+    monkeypatch.setattr(Config, "UPLOAD_DIR", tmp_path)
+    c = create_app().test_client()
+    with open(incident_file(tmp_path / "src.xlsx", ROWS * 2), "rb") as f:
+        d = c.post("/api/wl/upload", data={"file": (io.BytesIO(f.read()), "leaks.xlsx")}).get_json()
+    body = {"token": d["token"], "timestamp_column": "DateTime", "value_column": "Leak minutes",
+            "filters": {"Sensor group": "__all__", "Sensor name": "__all__"},
+            "rates": {"leak_flow_gpm": 1, "water_price_per_kgal": 10, "incident_cost": 100, "repeat_incidents": 2}}
+    r = c.post("/api/costs", json=body).get_json()
+    assert r["kind"] == "wl", r
+    t = r["totals"]
+    assert t["incidents"] == 10 and t["gallons"] == pytest.approx(t["leak_minutes"])          # 1 gal/min
+    assert t["water_cost"] == pytest.approx(t["gallons"] / 1000 * 10, abs=0.01)
+    assert t["incident_cost"] == 1000 and t["total"] == pytest.approx(t["water_cost"] + 1000, abs=0.01)
+    recs = r["recommendations"]
+    assert recs and recs[0]["priority"] == 1
+    assert [x["saving_per_year"] for x in recs] == sorted([x["saving_per_year"] for x in recs], reverse=True)
+    assert any("Check now" in x["title"] for x in recs)                                     # the open leak
+    files = c.post("/api/costs/files", json=dict(body, format="both")).get_json()
+    assert {x["kind"] for x in files["reports"]} == {"docx", "xlsx"} and all(x["size"] > 5000 for x in files["reports"])
+
+
+def test_costs_time_series():
+    import numpy as np
+    from app.services import cost_savings as cs
+    ts = pd.date_range("2025-01-01", periods=48, freq="h")
+    t = pd.DataFrame({"Timestamp": ts, "Value": np.arange(48.0), "ExtremeFlag": [0] * 40 + [1] * 8,
+                      "State": ["Normal"] * 40 + ["Persistent"] * 8})
+    r = cs.ts_costs(t, "AHU", cs.CostRates(equipment_kw=10, energy_price_kwh=0.2, waste_share=0.5))
+    assert r["totals"]["abnormal_hours"] == pytest.approx(8)           # the last reading counts one step
+    assert r["totals"]["kwh"] == pytest.approx(40) and r["totals"]["total"] == pytest.approx(8)
+    assert r["recommendations"][0]["title"].startswith("Inspect the equipment")
+
+
+def test_converter_groups_rows_into_incidents(tmp_path):
+    """WL Utility: an upstream export with one row per sensor -> one template row per incident."""
+    from app.services import file_converter as fc
+    src = tmp_path / "up.xlsx"
+    pd.DataFrame({"Alarm": [1, 1, 2], "Floor": ["F1", "F1", "F2"], "Device": ["a", "b", "c"], "Wet": ["FALSE", "TRUE", "FALSE"],
+                  "Start": ["2025-01-01 10:00:00"] * 2 + ["2025-01-02 08:00:00"],
+                  "End": ["2025-01-01 11:00:00"] * 2 + ["2025-01-02 09:00:00"]}).to_excel(src, index=False)
+    tpl = "app/static/templates/water_leak_template.xlsx"
+    m = {"Location": {"mode": "fixed", "value": "Tower"},
+         "Incident - Description": {"mode": "pattern", "text": "Detected leak event from sensor group {Floor}"},
+         "Incident - Start": {"mode": "source", "column": "Start"}, "Incident - End": {"mode": "source", "column": "End"},
+         "Status - Sensor Groups": {"mode": "source", "column": "Floor"},
+         "Status - Sensors": {"mode": "sensor_list", "column": "Device", "triggered_column": "Wet"}, "__group": ["Alarm"]}
+    res = fc.convert(src, tpl, m)
+    cols = res["columns"]
+    assert len(res["rows"]) == 2 and res["grouped"]["result_rows"] == 2
+    row = dict(zip(cols, res["rows"][0]))
+    assert row["Status - Sensors"] == "a: false, b: true"
+    assert row["Incident - Description"] == "Detected leak event from sensor group F1"
+    assert res["units"][cols.index("Incident - Start")] == "MM/DD/YYYY hh:mm:ss"      # the template's format row is kept
+    out = fc.write_xlsx(res, tmp_path / "out.xlsx", tpl)
+    inc, info = wl.read_incidents(out)
+    assert info["incidents"] == 2 and info["sensors"] == 3 and info["open_incidents"] == 1
+
+
+def test_history_costs_for_saved_runs(monkeypatch):
+    """TS History / WL History: Cost and savings of a saved run - WL from the run's saved readings file,
+    TS from the saved results."""
+    import json
+    import numpy as np
+    from app.services import history_reader as hr
+    readings = pd.DataFrame({"Customer": "Acme", "Address": "", "Site": "Tower", "Sensor group": "Floor 1",
+                             "Sensor name": ["101-bath"] * 4 + ["102-kitchen"] * 4,
+                             "DateTime": list(pd.date_range("2025-01-01", periods=4, freq="D")) * 2,
+                             "Leak minutes": [0, 60, 0, 30, 10, 0, 0, 0], "Leak incidents": [0, 1, 0, 1, 1, 0, 0, 0],
+                             "Longest leak (min)": [0, 60, 0, 30, 10, 0, 0, 0], "Open leaks": 0})
+    csv = readings.to_csv(index=False, date_format="%Y-%m-%d %H:%M:%S").encode()
+    info = {"ValueColumn": "Leak minutes", "SiteName": "Tower", "SensorExternalId": "101-bath",
+            "SensorCategory": "Floor 1", "FileName": "leaks.xlsx", "FiltersJson": {}, "ChannelName": "Leak minutes"}
+    monkeypatch.setattr(hr, "schema_v12", lambda: True)
+    monkeypatch.setattr(hr, "run_info", lambda run_id, v12=None: dict(info))
+
+    def q(sql, *p):
+        if "sf.FileContent" in sql:
+            return [{"SourceFileId": 1, "FileName": "leaks.xlsx", "FileContent": csv, "HeaderJson": "{}"}]
+        raise AssertionError(sql)
+    monkeypatch.setattr(hr, "_query", q)
+    r = hr.cost_analysis(5, rates={"leak_flow_gpm": 1, "water_price_per_kgal": 1000, "incident_cost": 10})
+    assert r["kind"] == "wl" and r["totals"]["incidents"] == 2 and r["totals"]["leak_minutes"] == 90   # 101-bath only
+    assert r["totals"]["total"] == pytest.approx(90 + 20) and r["history_run_id"] == 5
+
+    ts = pd.date_range("2025-01-01", periods=48, freq="h")
+    table = pd.DataFrame({"Timestamp": ts, "Value": np.arange(48.0), "ExtremeFlag": [False] * 40 + [True] * 8,
+                          "State": ["Normal"] * 40 + ["Persistent"] * 8})
+    monkeypatch.setattr(hr, "run_info", lambda run_id, v12=None: dict(info, ValueColumn="AHU 1", SensorExternalId=None))
+    monkeypatch.setattr(hr, "load_table", lambda run_id, start=None, end=None, outside=False: table.copy())
+    r = hr.cost_analysis(6, rates={"equipment_kw": 10, "energy_price_kwh": 0.2, "waste_share": 0.5})
+    assert r["kind"] == "ts" and r["totals"]["abnormal_hours"] == pytest.approx(8) and r["totals"]["total"] == pytest.approx(8)
+    c = create_app().test_client()
+    resp = c.post("/api/history/runs/6/costs", json={"format": "both"})
+    assert resp.status_code == 200 and {x["kind"] for x in resp.get_json()["reports"]} == {"docx", "xlsx"}

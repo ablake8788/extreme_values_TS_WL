@@ -210,7 +210,7 @@ function renderResults(data, isView) {
     ? `Showing the first ${shown.length.toLocaleString()} of ${rows.length.toLocaleString()} rows.` : '';
 
   if (rows.length <= MAX_LINE_CHART_ROWS) {
-    drawChart(rows, data.summary && data.summary.series, data.reference_column);   // one colour per site / SensorID
+    drawChart(rows, data.summary && data.summary.series, data.reference_column);   // one color per site / SensorID
   } else if (chartInstance) {
     chartInstance.destroy();
     chartInstance = null;
@@ -371,10 +371,10 @@ function fmt(v) {
   return v;
 }
 
-// the same bright colours as the report charts and the chart explorer
+// the same bright colors as the report charts and the chart explorer
 const SERIES_COLORS = ['#1f6feb', '#0ca678', '#f08c00', '#d6336c', '#7048e8', '#0b7285'];
 
-// outside temperature (a column of the file shown beside the analysed one): bright red
+// outside temperature (a column of the file shown beside the analyzed one): bright red
 const REFERENCE_COLOR = '#ff1a1a';
 
 function drawChart(rows, series, refCol) {

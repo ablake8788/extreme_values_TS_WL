@@ -2,7 +2,7 @@
 report_docx.py - builds the Word (.docx) results report.
 
 Layout matches the approved report: title block, Summary, source table,
-1. normal behaviour (+ charts), 2. Extremes (one table per abnormality in the
+1. normal behavior (+ charts), 2. Extremes (one table per abnormality in the
 Titanium format), 3. Changes, 4. Volatility, 5. why the engine flagged,
 6. Recommendations, 7. Market review, Limitations, About this report.
 All tables are filled from the computed facts.
@@ -365,7 +365,7 @@ def build_report(df_prepared: pd.DataFrame, f: dict, text, reference_name: str |
            f"Window {s_in['window']} (about {s_in['window_hours']} h), K_E {s_in['k_e']}" if s_in["window"] else "Not detected"],
           ["Reference", reference_name or "No reference document configured"]])
 
-    # 1 normal behaviour
+    # 1 normal behavior
     B.h1("1. How this sensor normally behaves")
     B.p(c["normal_behavior"])
     B.table(["Hours", f"Typical value ({u})" if u else "Typical value"],
@@ -373,7 +373,7 @@ def build_report(df_prepared: pd.DataFrame, f: dict, text, reference_name: str |
              for b in f["daily_cycle"]["blocks"]], [2.2, 4.3])
     B.image(_chart_daily(f, u), 5.8)
     B.image(_chart_overview(df_prepared, f, u), 6.2,
-            "Shaded: abnormalities (orange) and data gaps (grey). Dashed line: typical value for each hour of the day.")
+            "Shaded: abnormalities (orange) and data gaps (gray). Dashed line: typical value for each hour of the day.")
 
     # 2 extremes
     B.h1("2. Extremes: abnormalities found")

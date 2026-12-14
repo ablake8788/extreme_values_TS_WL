@@ -60,7 +60,7 @@ MAX_CATEGORY_VALUES = 12
 
 # Information columns of files that stack several sites / sensors, e.g.
 #   Site | SensorCategory | SensorID | Date | Time | ... | AHU 1 (channel 0)
-# GROUP columns pick the series to analyse (one site + one sensor category at a time);
+# GROUP columns pick the series to analyze (one site + one sensor category at a time);
 # ID columns (one value per reading) are only shown. Names compared without case,
 # spaces, "_" or "-".
 # PRIMARY_NAMES name a series ("La-Z-Boy Pickerington - AHU1 temperature"); the other group
@@ -76,7 +76,7 @@ MAX_ID_CHOICES = 50
 
 
 # An outside / outdoor temperature column: drawn in bright red on the charts of the other
-# measurements (one value column is analysed; this one is shown beside it for reference).
+# measurements (one value column is analyzed; this one is shown beside it for reference).
 REFERENCE_COLOR = "#ff1a1a"
 
 
@@ -86,7 +86,7 @@ def is_reference_name(name) -> bool:
 
 
 def reference_column(df: pd.DataFrame, value_col) -> str | None:
-    """The outside temperature column of the file (numeric, not the analysed column), or None."""
+    """The outside temperature column of the file (numeric, not the analyzed column), or None."""
     return next((c for c in df.columns if c != value_col and is_reference_name(c)
                  and pd.api.types.is_numeric_dtype(df[c]) and df[c].notna().any()), None)
 
@@ -202,7 +202,7 @@ def _all_columns(df: pd.DataFrame, filters) -> list:
 
 
 def _key_columns(rows: pd.DataFrame, all_cols: list) -> list:
-    """The columns that name each separately analysed series when something is set to All.
+    """The columns that name each separately analyzed series when something is set to All.
     Site / SensorCategory name it; another column set to All (SensorID, Sensor location,
     Address, Customer ...) only counts when it splits the readings further, e.g. two sensors
     at one site - then the Site goes in front of it: "Site - SensorID"."""

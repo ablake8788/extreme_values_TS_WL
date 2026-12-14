@@ -19,7 +19,7 @@ _engine_run_analysis = run_analysis
 
 
 def run_analysis(timestamps, values, ext_params, chg_params, weights, gap_times=None):
-    """The engine's run_analysis - with "All sites" chosen at step 2, each site is analysed
+    """The engine's run_analysis - with "All sites" chosen at step 2, each site is analyzed
     on its own (see data_loader.extract_series / engine.run_grouped_analysis).
     Files with Site / SensorID columns: the result also says which site and sensor each
     block of rows is (summary["series"], table.attrs["series_groups"]) for the charts."""
@@ -760,7 +760,7 @@ def insights_report():
         ins = _json_safe(compute_insights(result.table, units))
         series = (result.summary or {}).get("series") or []
         series_chart = None
-        if series:                     # readings by site / SensorID, one colour each (same chart as the other reports)
+        if series:                     # readings by site / SensorID, one color each (same chart as the other reports)
             try:
                 series_chart = render_chart_png(result.table, value_column, ext_used)
             except Exception:  # noqa: BLE001 - the report is built without it

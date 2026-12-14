@@ -165,7 +165,7 @@
           types: [{ description: 'Word document', accept: { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'] } }],
         });
       } catch (e) {
-        if (e && e.name === 'AbortError') { aiStatus('Save cancelled.'); return; }
+        if (e && e.name === 'AbortError') { aiStatus('Save canceled.'); return; }
         handle = null;
       }
     }
@@ -299,7 +299,7 @@
           types: [{ description: 'Word document', accept: { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'] } }],
         });
       } catch (e) {
-        if (e && e.name === 'AbortError') { qStatus('Save cancelled.'); return; }
+        if (e && e.name === 'AbortError') { qStatus('Save canceled.'); return; }
         handle = null;
       }
     }

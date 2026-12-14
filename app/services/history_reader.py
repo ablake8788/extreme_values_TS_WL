@@ -285,7 +285,7 @@ def load_table(run_id: int, start: date | None = None, end: date | None = None, 
 
 
 def _attach_outside(t: pd.DataFrame, info: dict) -> None:
-    """The red line's name: the outside temperature column of the analysed file."""
+    """The red line's name: the outside temperature column of the analyzed file."""
     ref = t.attrs.get("reference")
     if ref:
         ref["label"] = info.get("OutsideColumn") or ref["label"]
@@ -340,7 +340,7 @@ def summary_from_table(t: pd.DataFrame, saved: dict, ext_params, skipped: int, w
 
 def build_report(run_id: int, start: date | None = None, end: date | None = None, color_index: int = 0) -> dict:
     """Everything "Generate report & chart" shows, rebuilt from a saved run.
-    color_index: the run's colour when several runs are shown together (one per sensor)."""
+    color_index: the run's color when several runs are shown together (one per sensor)."""
     from app.routes.ai_report import file_base, period_tag
     from app.routes.api import params_from
     from app.services.report_generator import generate_markdown_report, render_chart_png
@@ -363,7 +363,7 @@ def build_report(run_id: int, start: date | None = None, end: date | None = None
     summary = summary_from_table(t, info.get("SummaryJson") or {}, ext_params, skipped, whole)
     value_column = info.get("ValueColumn") or params.get("value_column") or "Value"
     from app.services.report_generator import SERIES_COLORS
-    # the chart names the site and SensorID in its colour (as the analysis did)
+    # the chart names the site and SensorID in its color (as the analysis did)
     group = _series_group(info, t, summary, color_index)
     sensor_id = group["sensor_id"]
     t.attrs["series_groups"] = [group]
@@ -397,13 +397,13 @@ def build_report(run_id: int, start: date | None = None, end: date | None = None
 
 def summary_chart(run_ids: list, start: date | None = None, end: date | None = None, include_rows: bool = False) -> dict:
     """One chart with every run's readings (e.g. the sensors of one file saved with "All sites"):
-    each run in its own colour and lane, named "Site · SensorID" - like the analysis chart.
-    Runs in run-number order, so the colours match the per-run reports (colour_index = position)."""
+    each run in its own color and lane, named "Site · SensorID" - like the analysis chart.
+    Runs in run-number order, so the colors match the per-run reports (colour_index = position)."""
     from app.routes.api import params_from
     from app.services.report_generator import SERIES_COLORS, render_chart_png
     ids = sorted({int(x) for x in run_ids})[:len(SERIES_COLORS)]
     if len(ids) < 2:
-        raise HistoryReadError("Tick at least two runs for a summary chart.")
+        raise HistoryReadError("Check at least two runs for a summary chart.")
     tables, groups, value_column, ext_params = [], [], "Value", None
     first, last = None, None
     v12 = schema_v12()
@@ -477,3 +477,96 @@ def _combined_rows(tables: list, groups: list) -> tuple[list, list]:
     comb["State"] = state
     comb = comb.reset_index().rename(columns={"index": "Timestamp"})
     return _fast_records(comb), series
+
+
+# ------------------------------------------------------------------ cost and savings
+def _run_file(run_id: int) -> tuple[bytes, str]:
+    """(bytes, name) of the file a run was saved from. Runs saved together from one file store the
+    bytes once (HeaderJson.file_content_in = the SourceFileId that holds them)."""
+    rows = _query("SELECT sf.SourceFileId, sf.FileName, sf.FileContent, sf.HeaderJson FROM ta.SourceFile AS sf "
+                  "JOIN ta.AnalysisRun AS ar ON ar.SourceFileId = sf.SourceFileId WHERE ar.AnalysisRunId = ?", int(run_id))
+    if not rows:
+        return b"", ""
+    r = rows[0]
+    data = bytes(r.get("FileContent") or b"")
+    if not data:
+        try:
+            ref = (json.loads(r.get("HeaderJson") or "{}") or {}).get("file_content_in")
+        except (TypeError, ValueError):
+            ref = None
+        if ref:
+            more = _query("SELECT FileContent FROM ta.SourceFile WHERE SourceFileId = ?", int(ref))
+            data = bytes((more[0].get("FileContent") if more else None) or b"")
+    return data, str(r.get("FileName") or "")
+
+
+def _wl_readings_from_file(run_id: int, info: dict, start: date | None, end: date | None):
+    """The run's water leak readings (all value columns) from its saved file, or None."""
+    import os
+    import tempfile
+
+    from app.services.data_loader import read_table
+    data, _ = _run_file(run_id)
+    if not data:
+        return None
+    suffix = ".xlsx" if data[:2] == b"PK" else ".csv"
+    fd, tmp = tempfile.mkstemp(suffix=suffix)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        df = read_table(tmp)
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    if "Leak minutes" not in df.columns or "DateTime" not in df.columns:
+        return None
+    filters = dict(info.get("FiltersJson") or {})
+    if info.get("SensorExternalId") and "Sensor name" in df.columns:
+        filters["Sensor name"] = info["SensorExternalId"]
+    for col, want in filters.items():
+        if col in df.columns and want not in (None, "", "__all__", "All"):
+            df = df[df[col].astype(str).str.strip() == str(want).strip()]
+    ts = pd.to_datetime(df["DateTime"], errors="coerce")
+    if start:
+        df, ts = df[ts >= pd.Timestamp(start)], ts[ts >= pd.Timestamp(start)]
+    if end:
+        df = df[ts < pd.Timestamp(end)]
+    return df if len(df) else None
+
+
+def cost_analysis(run_id: int, start: date | None = None, end: date | None = None, rates: dict | None = None) -> dict:
+    """Cost and savings (services/cost_savings.py) for a saved run - the same as the panel under the
+    results: water leak runs from the run's saved readings file (every value column), time series runs
+    from the saved results."""
+    from app.services import cost_savings as cs
+    v12 = schema_v12()
+    info = run_info(run_id, v12)
+    value_column = info.get("ValueColumn") or "Value"
+    r = cs.CostRates.from_settings(rates or {})
+    site, sensor = info.get("SiteName") or "", info.get("SensorExternalId") or info.get("ChannelName") or ""
+    label = " - ".join(x for x in (site, info.get("SensorCategory") or "", sensor) if x) or value_column
+    note = ""
+    if cs.kind_of(value_column) == "wl":
+        df = _wl_readings_from_file(run_id, info, start, end)
+        if df is None:                 # no saved file: the saved values only (incidents = wet spells)
+            t = load_table(run_id, start, end)
+            if len(t) < 2:
+                raise HistoryReadError("No saved readings in this period - choose another period.")
+            v = pd.to_numeric(t["Value"], errors="coerce").fillna(0)
+            wet = v > 0
+            df = pd.DataFrame({"Sensor group": info.get("SensorCategory") or "", "Sensor name": sensor or label,
+                               "DateTime": t["Timestamp"], "Leak minutes": v if value_column == "Leak minutes" else 0,
+                               "Leak incidents": (wet & ~wet.shift(fill_value=False)).astype(int),
+                               "Longest leak (min)": 0, "Open leaks": 0})
+            note = "Rebuilt from the saved values only (the saved file was not available): incidents = wet spells."
+        res = cs.water_leak_costs(df, r)
+    else:
+        t = load_table(run_id, start, end)
+        if len(t) < 2:
+            raise HistoryReadError("No saved readings in this period - choose another period.")
+        res = cs.ts_costs(t, value_column, r, [(0, len(t), label, None)])
+    res.update({"source_file": info.get("FileName") or "", "history_run_id": int(run_id), "note": note,
+                "filters": {"Run": f"#{int(run_id)}", "Sensor": label}, "label": label})
+    return res

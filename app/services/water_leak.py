@@ -199,3 +199,67 @@ def convert_file(src, dest, step: str = DEFAULT_STEP) -> dict:
                  "time_column": TIME_COLUMN,
                  "leak_minutes": round(float(readings["Leak minutes"].sum()), 1)})
     return info
+
+
+# ======================================================================== WL Utility
+def inspect_file(path) -> dict:
+    """What the WL Utility page shows about an incident file: the columns found, the checks
+    (rows skipped and why, end before start, open incidents, duplicates) and one row per sensor."""
+    path = str(path)
+    sheets = list_sheets(path)
+    raw = read_sheet(path, sheets[0]) if sheets else read_table(path)
+    found = {k: _find(raw, k) for k in _NAMES}
+    inc, info = read_incidents(path)
+    issues = []
+    start = _times(raw[found["start"]])
+    end = _times(raw[found["end"]]) if found["end"] else pd.Series(pd.NaT, index=raw.index)
+    bad = int((start.isna()).sum())
+    if bad:
+        issues.append({"level": "info", "text": f"{bad} row(s) without a valid Incident - Start were skipped "
+                                                f"(e.g. the template's format row)."})
+    no_end = int((start.notna() & end.isna()).sum())
+    if no_end:
+        issues.append({"level": "warn", "text": f"{no_end} incident(s) have no Incident - End: counted as still open "
+                                                f"up to the last time in the file ({info['last'][:16]})."})
+    back = int((start.notna() & end.notna() & (end < start)).sum())
+    if back:
+        issues.append({"level": "warn", "text": f"{back} incident(s) end before they start: counted as 0 minutes."})
+    keys = [c for c in (found["start"], found["end"], found["sensors"]) if c]
+    dup = int(raw.loc[start.notna(), keys].astype(str).duplicated().sum())
+    if dup:
+        issues.append({"level": "warn", "text": f"{dup} incident row(s) are exact duplicates (same start, end and sensors): "
+                                                f"they are counted twice - remove them from the export if they are not real."})
+    long = inc[inc["minutes"] >= 7 * 1440]
+    if len(long):
+        issues.append({"level": "warn", "text": f"{len(long)} sensor incident(s) last a week or more (longest "
+                                                f"{inc['minutes'].max() / 1440:,.0f} days): check that they were really wet that long."})
+    multi = int((inc.groupby(["start", "end"])["Sensor name"].transform("count") > 1).sum())
+    if multi:
+        issues.append({"level": "info", "text": f"{multi} sensor incident(s) belong to incidents on several sensors: "
+                                                f"each sensor gets the incident's full time."})
+    for k in ("site", "groups"):
+        if not found[k]:
+            issues.append({"level": "info", "text": f"No {'Location' if k == 'site' else 'Status - Sensor Groups'} column: "
+                                                    f"'{'Site' if k == 'site' else 'No group'}' is used."})
+    if not issues:
+        issues.append({"level": "ok", "text": "No problems found."})
+    g = inc.groupby(["Sensor group", "Sensor name"], sort=False).agg(
+        incidents=("start", "count"), leak_minutes=("minutes", "sum"), longest_min=("minutes", "max"),
+        first=("start", "min"), last=("start", "max"), open=("open", "sum")).reset_index()
+    g = g.sort_values(["incidents", "leak_minutes"], ascending=False)
+    sensors = [{"group": r["Sensor group"], "sensor": r["Sensor name"], "incidents": int(r["incidents"]),
+                "leak_hours": round(float(r["leak_minutes"]) / 60, 1), "longest_hours": round(float(r["longest_min"]) / 60, 1),
+                "first": str(r["first"])[:16], "last": str(r["last"])[:16], "open": int(r["open"])} for _, r in g.iterrows()]
+    columns = {"Incident - Start": found["start"], "Incident - End": found["end"], "Status - Sensors": found["sensors"],
+               "Status - Sensor Groups": found["groups"], "Location (site)": found["site"],
+               "Customer": found["customer"], "Address": found["address"]}
+    return {"info": info, "issues": issues, "sensors": sensors, "columns": columns, "rows": int(len(raw))}
+
+
+def incidents_table(path) -> pd.DataFrame:
+    """One row per sensor and incident (the WL Utility page's incident list download)."""
+    inc, _ = read_incidents(path)
+    out = inc.rename(columns={"start": "Incident start", "end": "Incident end", "open": "Open at export"})
+    out["Leak minutes"] = out.pop("minutes").round(2)
+    return out[["Customer", "Address", "Site", "Sensor group", "Sensor name", "Incident start", "Incident end",
+                "Leak minutes", "Open at export"]]

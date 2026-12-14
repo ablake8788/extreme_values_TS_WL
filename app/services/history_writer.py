@@ -43,7 +43,7 @@ RESULT_COLUMNS = [
     "ROC_StdDev", "ROC_ZScore", "RollingStdDev", "State", "UpperLimit", "ZScore", "TimeGap_min", "Day/Night",
 ]
 OUTSIDE_COLUMN = "OutsideTemperature"   # stg/ta.AnalysisResult column (schema 1.2) for the outside temperature
-# step 2 / file columns kept on ta.Sensor (schema 1.2): normalised file column name -> ta.Sensor column
+# step 2 / file columns kept on ta.Sensor (schema 1.2): normalized file column name -> ta.Sensor column
 SENSOR_META = {"sensorid": "SensorExternalId", "sensorcategory": "SensorCategory", "sensorlocation": "SensorLocation",
                "location": "SensorLocation", "networkid": "NetworkId", "customer": "Customer",
                "customername": "Customer", "address": "Address",
@@ -83,7 +83,7 @@ def _meta_path(upload_path: Path) -> Path:
 
 def remember(upload_path, **info) -> None:
     """Keeps the original file name (upload) or the Live site / point next to the
-    uploaded file, so the history knows where an analysed file came from."""
+    uploaded file, so the history knows where an analyzed file came from."""
     try:
         _meta_path(Path(upload_path)).write_text(json.dumps(info, default=str), encoding="utf-8")
     except OSError:
@@ -292,7 +292,7 @@ def _file_bytes_sha(path: Path) -> tuple[int, bytes]:
 
 
 def sensor_meta(path: Path, sheet: str, filters: dict | None, summary: dict | None = None) -> dict:
-    """Customer / Address / Network Id / Sensor location / SensorCategory / SensorID of the analysed
+    """Customer / Address / Network Id / Sensor location / SensorCategory / SensorID of the analyzed
     readings (the file's columns, one value each in the step 2 choice) -> {ta.Sensor column: value}."""
     out = {}
     try:
@@ -339,7 +339,7 @@ def _site_id(cur, name: str, tz: str) -> int:
 
 
 def _file_site(extras) -> str | None:
-    """The Site of the analysed readings, when the file has a Site column with one value in them."""
+    """The Site of the analyzed readings, when the file has a Site column with one value in them."""
     for name, vals in (extras or {}).items():
         if "".join(ch for ch in str(name).lower() if ch.isalnum()) in ("site", "sitename"):
             found = {str(v).strip() for v in vals if v not in (None, "")}
@@ -349,7 +349,7 @@ def _file_site(extras) -> str | None:
 
 def _sensor_id(cur, settings, value_column: str, origin: dict, timezone: str | None,
                meta: dict | None = None, v12: bool = False) -> int:
-    """The ta.Sensor of the analysed readings (found or added). With schema 1.2 a file's SensorID
+    """The ta.Sensor of the analyzed readings (found or added). With schema 1.2 a file's SensorID
     tells apart two sensors with the same channel at one site, and the sensor's details are kept."""
     channel, unit = split_channel(value_column)
     channel = channel[:150]

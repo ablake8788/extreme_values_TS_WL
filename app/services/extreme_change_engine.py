@@ -533,7 +533,7 @@ def _run_analysis(timestamps, values, ext_params, chg_params, weights, gap_times
 def run_grouped_analysis(timestamps, values, groups, ext_params: ExtremeParams, chg_params: ChangeParams,
                          weights: MaterialityWeights, gap_times=None) -> AnalysisResult:
     """"All sites": the readings come group by group (one block per site / sensor, see
-    data_loader.extract_series). Each block is analysed on its own - its own baseline,
+    data_loader.extract_series). Each block is analyzed on its own - its own baseline,
     limits, persistence and time gaps - and the results are joined in the same order,
     so readings of one site are never compared with another site's."""
     groups = list(groups or [])
@@ -574,7 +574,7 @@ def run_grouped_analysis(timestamps, values, groups, ext_params: ExtremeParams, 
 def split_by_group(timestamps, values, result: AnalysisResult) -> list:
     """The parts of an "All sites" result, one per site / sensor: [(label, timestamps, values, result)].
     [] when the result holds one series. Used by the due diligence and the evaluation, which check
-    and score each sensor on its own (as it was analysed)."""
+    and score each sensor on its own (as it was analyzed)."""
     groups = (result.summary or {}).get("groups") or []
     n, rows = len(values), len(result.table)
     if len(groups) < 2 or sum(int(g.get("readings") or 0) for g in groups) != n \

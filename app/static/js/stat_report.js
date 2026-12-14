@@ -78,7 +78,7 @@
         try {
           handle = await window.showSaveFilePicker({ suggestedName: r.filename, id: `extreme-${r.kind}`, startIn: 'documents', types });
         } catch (e) {
-          if (e && e.name === 'AbortError') { status('Save cancelled. The report is still ready.'); return; }
+          if (e && e.name === 'AbortError') { status('Save canceled. The report is still ready.'); return; }
           handle = null;
         }
       }

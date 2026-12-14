@@ -156,7 +156,7 @@ def _same_time(x: np.ndarray, times, p):
 
 def _baseline(x: np.ndarray, p, times=None):
     """Centre, spread, limits and Z. The rolling mean / standard deviation use the
-    standard pandas routines (the same floating-point behaviour as the engine, so
+    standard pandas routines (the same floating-point behavior as the engine, so
     rounding noise cannot create false differences); they are cross-checked
     separately with a two-pass numpy calculation in spread_crosscheck()."""
     m = p.baseline_method
@@ -568,7 +568,7 @@ def build_due_diligence(timestamps, values, result, ext, chg, weights, *, locati
     table = result.table
     from app.services.extreme_change_engine import split_by_group
     parts = split_by_group(timestamps, values, result)
-    if parts:   # "All sites": each sensor is checked on its own, as it was analysed
+    if parts:   # "All sites": each sensor is checked on its own, as it was analyzed
         calc, dq_checks, findings, infos, ts_k = [], [], [], [], []
         for label, ts_b, v_b, r_b in parts:
             c_b, dq_b, f_b, info_b, ts_b_k = _checks(ts_b, v_b, r_b, ext, chg, weights, units)

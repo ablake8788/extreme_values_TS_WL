@@ -89,7 +89,7 @@ def prepare(df: pd.DataFrame) -> pd.DataFrame:
 
 # ---------------------------------------------------------------- outside temperature
 def _outside_facts(d: pd.DataFrame, v: pd.Series, abnormalities: list) -> dict | None:
-    """What the results say about the outside temperature beside the analysed value: coverage,
+    """What the results say about the outside temperature beside the analyzed value: coverage,
     the gap (outside - value), how closely the value follows it, extremes on hot and cool
     readings, and the outside temperature during each abnormality. Numbers only - the AI and
     the built-in wording interpret them. None when the results have no outside temperature."""

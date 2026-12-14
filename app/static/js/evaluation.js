@@ -67,7 +67,7 @@
             types: [{ description: 'Word document', accept: { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'] } }],
           });
         } catch (e) {
-          if (e && e.name === 'AbortError') { status('Save cancelled. The report is still ready.'); return; }
+          if (e && e.name === 'AbortError') { status('Save canceled. The report is still ready.'); return; }
           handle = null;
         }
       }

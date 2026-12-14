@@ -26,12 +26,19 @@
     ['lookup', 'Lookup in template sheet'], ['db_outside', 'Outside temp. from database'], ['date', 'Date from date-time'], ['time', 'Time from date-time'],
     ['epoch', 'Unix seconds (UTC)'], ['empty', 'Leave empty'],
   ];
+  // /wl?view=utility (WL Utility tab): the same converter for water leak exports - the standard water
+  // leak template, two more rules and one result row per incident
+  const WL = !!(document.body && document.body.dataset.mode === 'wl');
+  if (WL) {
+    RULES.splice(RULES.length - 1, 0, ['sensor_list', 'Sensor list (name: triggered)'], ['pattern', 'Text with {source column}']);
+  }
+  const WL_TEMPLATE = '/static/templates/water_leak_template.xlsx';
   const ZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles',
     'America/Anchorage', 'Pacific/Honolulu', 'America/Toronto', 'Europe/London', 'UTC'];
 
   let panel = null, built = false;
-  const S = { src: null, tpl: null, map: {}, headers: {}, units: {}, settings: null, result: null, db: null };
-  // template column (normalised) -> history database field (as converter_db.FIELDS)
+  const S = { src: null, tpl: null, map: {}, headers: {}, units: {}, settings: null, result: null, db: null, group: [] };
+  // template column (normalized) -> history database field (as converter_db.FIELDS)
   const DB_FIELDS = { site: 'SiteName', sitename: 'SiteName', timezone: 'Timezone', tz: 'Timezone', customer: 'Customer',
     customername: 'Customer', address: 'Address', sensorlocation: 'SensorLocation', location: 'SensorLocation',
     networkid: 'NetworkId', sensorcategory: 'SensorCategory', sensorid: 'SensorExternalId' };
@@ -124,9 +131,13 @@
     if (built) return;
     built = true;
     panel.innerHTML = `
-      <h2>File converter</h2>
-      <p class="cv-intro">Converts a sensor export into the layout of a template (e.g. adds Customer, Address, Sensor location and
-        Outside Temperature). The result is saved as an .xlsx file that the Analysis tab can upload.</p>
+      <h2>${WL ? 'Water leak file converter' : 'File converter'}</h2>
+      <p class="cv-intro">${WL
+        ? 'Converts an upstream system\'s leak export into the water leak template (FileName, Customer, Address, Location, ' +
+          'Incident - Description, Incident - Start / End, Status - Sensor Groups, Status - Sensors). Rows of the same incident ' +
+          '(one per sensor) can become one row. The result is saved as an .xlsx file for WL Analysis.'
+        : 'Converts a sensor export into the layout of a template (e.g. adds Customer, Address, Sensor location and ' +
+          'Outside Temperature). The result is saved as an .xlsx file that the Analysis tab can upload.'}</p>
       <div class="cv-db off" data-cv="dbInfo">History database: checking...</div>
 
       <div class="cv-step" data-cv="s1">
@@ -144,6 +155,7 @@
         <div class="cv-row">
           <input type="file" data-cv="tplFile" accept=".xlsx,.xlsm,.csv">
           <button type="button" data-cv="tplBtn">Upload template</button>
+          ${WL ? '<button type="button" class="secondary" data-cv="tplStd" title="FileName, Customer, Address, Location, Incident - Description, Incident - Start, Incident - End, Status - Sensor Groups, Status - Sensors">Use the standard water leak template</button>' : ''}
           <label class="cv-f" data-cv="tplSheetF" hidden><span>Sheet with the columns</span><select data-cv="tplSheet"></select></label>
         </div>
         <div class="cv-msg" data-cv="m2"></div><div data-cv="tplInfo"></div>
@@ -156,6 +168,10 @@
         <div class="cv-wrap"><table>
           <thead><tr><th>Template column</th><th>Units</th><th>Rule</th><th>Settings</th><th>First value</th></tr></thead>
           <tbody data-cv="map"></tbody></table></div>
+        ${WL ? `<div class="cv-row" style="margin-top:10px" data-cv="groupRow">
+          <span class="cv-info" style="margin:0"><b>One row per incident</b> - group the source rows that have the same</span>
+          <select data-cv="g1" style="width:auto;min-width:170px"></select><select data-cv="g2" style="width:auto;min-width:170px"></select><select data-cv="g3" style="width:auto;min-width:170px"></select>
+          <span class="cv-info" style="margin:0">(e.g. incident ID, or start + end + group; none = one row per source row)</span></div>` : ''}
         <div class="cv-bar">
           <button type="button" class="secondary" data-cv="suggest">Suggest again</button>
           <button type="button" class="secondary" data-cv="previewBtn">Preview first rows</button>
@@ -181,6 +197,7 @@
       </div>`;
     q('[data-cv=srcBtn]').onclick = () => upload('source');
     q('[data-cv=tplBtn]').onclick = () => upload('template');
+    if (WL) q('[data-cv=tplStd]').onclick = standardTemplate;
     q('[data-cv=srcSheet]').onchange = () => changeSheet('source');
     q('[data-cv=tplSheet]').onchange = () => changeSheet('template');
     q('[data-cv=suggest]').onclick = () => suggest(true);
@@ -234,6 +251,28 @@
       setFile(role, d);
       msg(m, '');
     } catch (e) { msg(m, e.message, 'error'); }
+  }
+
+  async function standardTemplate() {
+    msg('m2', 'Loading the standard water leak template...');
+    try {
+      const blob = await (await fetch(WL_TEMPLATE)).blob();
+      const fd = new FormData();
+      fd.append('file', new File([blob], 'water_leak_template.xlsx')); fd.append('role', 'template');
+      setFile('template', await api('/api/converter/inspect', fd));
+      msg('m2', 'Standard water leak template loaded.', 'ok');
+    } catch (e) { msg('m2', e.message, 'error'); }
+  }
+
+  function renderGroup() {
+    if (!WL || !S.src) return;
+    ['g1', 'g2', 'g3'].forEach((g, k) => {
+      const sel = q(`[data-cv=${g}]`);
+      sel.innerHTML = srcOptions(S.group[k] || '', '- none -');
+      sel.onchange = () => {
+        S.group = ['g1', 'g2', 'g3'].map((x) => q(`[data-cv=${x}]`).value).filter(Boolean);
+      };
+    });
   }
 
   async function changeSheet(role) {
@@ -296,13 +335,17 @@
         S.headers = saved.headers || {}; S.units = saved.units || {};
       }
       renderMap();
+      if (WL) {
+        S.group = (saved && saved.group) ? saved.group.filter((c) => S.src.columns.some((x) => x.name === c)) : [];
+        renderGroup();
+      }
       msg('m3', used ? 'The remembered mapping for this template was applied - check it, then Preview.' : 'Check the rules, then Preview.', 'ok');
     } catch (e) { msg('m3', e.message, 'error'); }
   }
 
   function remember() {
     try {
-      localStorage.setItem(mapKey(), JSON.stringify({ map: S.map, headers: S.headers, units: S.units }));
+      localStorage.setItem(mapKey(), JSON.stringify({ map: S.map, headers: S.headers, units: S.units, group: S.group }));
       msg('m3', 'Mapping remembered in this browser for this template.', 'ok');
     } catch (e) { msg('m3', 'This browser does not allow saving it.', 'error'); }
   }
@@ -358,6 +401,12 @@
       }
       case 'date': case 'time':
         return `<label>from <select data-k="column">${srcOptions(r.column, '- date-time column -')}</select></label>`;
+      case 'sensor_list':
+        return `<label>sensor <select data-k="column">${srcOptions(r.column, '- sensor name column -')}</select></label>
+          <label>triggered <select data-k="triggered_column">${srcOptions(r.triggered_column, '- none (false) -')}</select></label>`;
+      case 'pattern':
+        return `<input type="text" data-k="text" value="${esc(r.text || '')}" style="width:360px"
+          placeholder="Detected leak event from sensor group {Floor}" title="{column name} is replaced by that source column's value">`;
       case 'epoch':
         return `<label>date <select data-k="column">${srcOptions(r.column, '- column -')}</select></label>
           <label>time <select data-k="time_column">${srcOptions(r.time_column, '(in the date)')}</select></label>
@@ -372,6 +421,8 @@
     switch (r.mode) {
       case 'source': { const c = srcCol(r.column); return c ? c.first : ''; }
       case 'fixed': return r.value || '';
+      case 'sensor_list': { const c = srcCol(r.column); return c && c.first ? `${c.first}: ${r.triggered_column ? '...' : 'false'}` : ''; }
+      case 'pattern': return (r.text || '').replace(/\{([^{}]+)\}/g, (m, n) => { const c = srcCol(n); return c ? (c.first || '') : m; });
       case 'per_key': { const v = Object.values(r.values || {}).filter(Boolean); return v.length ? v[0] : ''; }
       case 'empty': return '';
       default: return '(see Preview)';
@@ -381,7 +432,8 @@
     if (r.mode === 'empty') return false;
     if (r.mode === 'fixed') return !!String(r.value || '').trim();
     if (r.mode === 'per_key') return !!r.key && Object.values(r.values || {}).some((v) => String(v || '').trim());
-    if (r.mode === 'source' || r.mode === 'date' || r.mode === 'time') return !!r.column;
+    if (r.mode === 'source' || r.mode === 'date' || r.mode === 'time' || r.mode === 'sensor_list') return !!r.column;
+    if (r.mode === 'pattern') return !!String(r.text || '').trim();
     if (r.mode === 'lookup') return !!(r.sheet && r.key && r.value && r.match);
     if (r.mode === 'epoch') return !!(r.column && (r.tz_column || r.tz));
     if (r.mode === 'db_outside') return !!(S.db && S.db.available && r.date_column && (r.site_column || r.site));
@@ -440,7 +492,9 @@
         r.time_column = find(/^time$/);
       }
       if (mode === 'epoch') { r.tz_column = (S.src.columns.find((c) => /^time ?zone$|^tz$/i.test(c.name)) || {}).name || ''; r.tz = r.tz_column ? '' : 'America/New_York'; }
-      if (['source', 'date', 'time', 'epoch'].includes(mode)) r.column = old.column || '';
+      if (['source', 'date', 'time', 'epoch', 'sensor_list'].includes(mode)) r.column = old.column || '';
+      if (mode === 'sensor_list' && !r.column) r.column = (S.src.columns.find((c) => /sensor/i.test(c.name)) || {}).name || '';
+      if (mode === 'pattern') r.text = old.mode === 'fixed' ? (old.value || '') : '';
       S.map[t] = r;
       redraw();
     };
@@ -476,7 +530,7 @@
       if (S.units[c.name] != null && S.units[c.name] !== (c.units || '')) units[c.name] = S.units[c.name];
     });
     return { source_token: S.src.token, template_token: S.tpl.token, source_sheet: S.src.sheet, template_sheet: S.tpl.sheet,
-      mapping: S.map, headers, units };
+      mapping: WL && S.group.length ? Object.assign({}, S.map, { __group: S.group }) : S.map, headers, units };
   }
 
   async function preview() {
@@ -488,7 +542,8 @@
       box.innerHTML = `<table><thead><tr>${d.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>
         ${d.units ? `<tr class="cv-units">${d.units.map((u) => `<td>${esc(u || '')}</td>`).join('')}</tr>` : ''}
         ${d.rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v == null ? '' : v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-      msg('m3', `First ${d.rows.length} of ${fmtN(d.source_rows)} rows.`, 'ok');
+      msg('m3', d.grouped ? `First ${d.rows.length} result rows (one per incident) from the first source rows.`
+        : `First ${d.rows.length} of ${fmtN(d.source_rows)} rows.`, 'ok');
     } catch (e) { box.hidden = true; msg('m3', e.message, 'error'); }
   }
 
@@ -512,8 +567,8 @@
         ${miss.length ? `<br>Rows without a value: ${miss.map(([k, n]) => `${esc(k)} ${fmtN(n)}`).join(', ')}` : ''}
         ${(d.empty_columns || []).length ? `<br>Left empty: ${d.empty_columns.map(esc).join(', ')}` : ''}
         <div class="cv-bar"><button type="button" data-cv="dl">Download</button>
-          <button type="button" data-cv="use">Open in Analysis</button></div>
-        ${S.db && S.db.available ? `<div class="cv-row" style="margin-top:10px">
+          <button type="button" data-cv="use">${WL ? 'Open in WL Analysis' : 'Open in Analysis'}</button></div>
+        ${S.db && S.db.available && !WL ? `<div class="cv-row" style="margin-top:10px">
           <label class="cv-f"><span>Value column to store</span><select data-cv="valCol">${options(d.value_columns || [], (d.value_columns || [])[0])}</select></label>
           <button type="button" class="secondary" data-cv="saveDb">Save to history database</button></div>
           <div data-cv="dbSaved"></div>` : ''}</div>`;
@@ -549,6 +604,7 @@
 
   async function useInAnalysis() {
     if (!S.result) return;
+    if (WL) return useInWlAnalysis();
     msg('m4', 'Opening the result in the Analysis tab...');
     try {
       const d = await api('/api/converter/use', { token: S.result.token, filename: S.result.filename });
@@ -556,6 +612,21 @@
       window.TAL_SOURCE_LABEL = '';
       if (window.onDataLoaded) window.onDataLoaded(d, document.getElementById('uploadStatus'));
       msg('m4', '');
+    } catch (e) { msg('m4', e.message, 'error'); }
+  }
+
+  // WL Utility: the converted incident file -> readings -> the WL Analysis tab (another frame of the main page)
+  async function useInWlAnalysis() {
+    msg('m4', 'Opening the result in the WL Analysis tab...');
+    try {
+      const d = await api('/api/wl/use_converted', { token: S.result.token, filename: S.result.filename, step: 'day' });
+      const top = window.parent;
+      if (top && top !== window && top.TAL_openInWlAnalysis) {
+        await top.TAL_openInWlAnalysis(d);
+        msg('m4', `Opened in WL Analysis: ${fmtN(d.wl.incidents)} incidents on ${fmtN(d.wl.sensors)} sensors.`, 'ok');
+      } else {
+        msg('m4', 'Upload the saved file on the WL Analysis tab.', 'error');
+      }
     } catch (e) { msg('m4', e.message, 'error'); }
   }
 

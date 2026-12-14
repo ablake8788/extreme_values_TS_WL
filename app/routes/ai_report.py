@@ -249,7 +249,7 @@ def make_report():
     ref_text = read_reference_text(s.reference_document)
     ref_name = s.reference_document.name if (s.reference_document and s.reference_document.exists()) else None
     text = write_report_text(facts, ref_text, s.api_key, s.model, s.timeout_seconds)
-    source_name = (request.form.get("file_base") or "").strip()[:200]   # the analysed source file (sent by the page)
+    source_name = (request.form.get("file_base") or "").strip()[:200]   # the analyzed source file (sent by the page)
     base = report_filename(location, facts, source_name, "AI")[:-len(".docx")]
 
     files = []

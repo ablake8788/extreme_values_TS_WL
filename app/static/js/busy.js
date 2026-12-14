@@ -39,6 +39,8 @@
     [/\/api\/history\/summary-chart(\?|$)/, 'Drawing the history summary chart', 'report', 'historyPanel'],
     [/\/api\/history\/runs\/\d+\/report(\?|$)/, 'Rebuilding a saved report from history', 'report', 'historyPanel'],
     [/\/api\/ask-report(\?|$)/, 'Building the questions and answers file', 'quick', 'insightsPanel'],
+    [/\/api\/summary\/generate(\?|$)/, 'Building the Analytics TS & WL Summary', 'report', 'summaryPanel'],
+    [/\/api\/summary\/save(\?|$)/, 'Saving the summary to history', 'quick', null],
   ];
   // sections built from the analysis on screen; a new analysis makes them out of date
   const REPORT_SECTIONS = ['aiReportPanel', 'reportPanel', 'dueDiligencePanel', 'evaluationPanel', 'insightsPanel'];

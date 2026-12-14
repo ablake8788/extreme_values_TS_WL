@@ -35,12 +35,12 @@ STATE_COLORS = {
 # Chart
 # --------------------------------------------------------------------------
 
-# Bright, clearly different colours for the sites / sensors of one chart ("All sites")
+# Bright, clearly different colors for the sites / sensors of one chart ("All sites")
 SERIES_COLORS = ["#1f6feb", "#0ca678", "#f08c00", "#d6336c", "#7048e8", "#0b7285"]
 
 
 def series_blocks(table: pd.DataFrame) -> list:
-    """[(start, end, label, colour)] when the table holds several sites / sensors (or one
+    """[(start, end, label, color)] when the table holds several sites / sensors (or one
     with a SensorID), from table.attrs["series_groups"]; else []."""
     groups = (getattr(table, "attrs", {}) or {}).get("series_groups") or []
     if not groups or sum(int(g.get("row_count") or 0) for g in groups) != len(table):
@@ -87,7 +87,7 @@ def _norm_name(c) -> str:
 
 
 def frame_series(df: pd.DataFrame) -> list:
-    """[(label, colour, mask)] for a results frame that has Site / SensorID columns (as the
+    """[(label, color, mask)] for a results frame that has Site / SensorID columns (as the
     app's results files and listing exports have): one entry per site - or per SensorID when
     there is no Site column - in the order they first appear. [] when the frame has neither.
     The label names the sensor: "La-Z-Boy Pickerington · SensorID FFEF4075-...".

@@ -100,7 +100,7 @@
       try {
         handle = await window.showSaveFilePicker({ suggestedName, id: `extreme-${kind}`, startIn: 'documents', types });
       } catch (e) {
-        if (e && e.name === 'AbortError') return null; // user cancelled
+        if (e && e.name === 'AbortError') return null; // user canceled
         console.warn('Save As dialog not available, using download:', e);
         handle = null;
       }
@@ -348,7 +348,7 @@
   async function saveReportAs(r) {
     try {
       const res = await saveAs(r.filename, r.kind, async () => ({ blob: await fetchReportBlob(r), name: r.filename }));
-      if (!res) { status('Save cancelled. The report is still ready - click Save as... again any time.'); return; }
+      if (!res) { status('Save canceled. The report is still ready - click Save as... again any time.'); return; }
       const kb = Math.max(1, Math.round(res.size / 1024)).toLocaleString();
       status(`Saved <b>${esc(res.name)}</b> (${kb} KB)${res.dialog ? '' : ' in your Downloads folder'}.` +
              (res.warning ? `<br>${esc(res.warning)}` : ''), res.warning ? undefined : 'ok');

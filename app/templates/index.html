@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Extreme &amp; Change Analytics Lab TS &amp; WL</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+<link rel="stylesheet" href="{{ asset('css/app.css') }}">
+<link rel="stylesheet" href="{{ asset('css/theme.css') }}">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
 </head>
 <body{% if wl %} class="wl-mode" data-mode="wl" data-view="{{ wl_view or 'analysis' }}"{% endif %}>
@@ -12,7 +12,7 @@
   <div>
     <span class="eyebrow">TIME-SERIES ANALYTICS</span>
     <h1>Extreme &amp; Change Analytics Lab TS &amp; WL</h1>
-    {% if wl %}<p>Water leak (WL) analysis: leak incidents become one reading per sensor and time step (leak minutes, incidents), analysed with the same framework.</p>{% else %}<p>Implements the Consolidated Standardized Time-Series Analytics Framework: Extreme detection, Change/Rate-of-Change analysis, Persistence with hysteresis, and Materiality scoring.</p>{% endif %}
+    {% if wl %}<p>Water leak (WL) analysis: leak incidents become one reading per sensor and time step (leak minutes, incidents), analyzed with the same framework.</p>{% else %}<p>Implements the Consolidated Standardized Time-Series Analytics Framework: Extreme detection, Change/Rate-of-Change analysis, Persistence with hysteresis, and Materiality scoring.</p>{% endif %}
   </div>
 </header>
 
@@ -164,25 +164,28 @@
   </section>
 </main>
 <footer>Extreme &amp; Change Analytics Lab TS &amp; WL &middot; Implements the Consolidated Standardized Time-Series Analytics Framework.</footer>
-<script src="{{ url_for('static', filename='js/busy.js') }}"></script>
-<script src="{{ url_for('static', filename='js/email.js') }}"></script>
-{% if wl %}<script src="{{ url_for('static', filename='js/wl_mode.js') }}"></script>
-{% endif %}<script src="{{ url_for('static', filename='js/app.js') }}"></script>
-<script src="{{ url_for('static', filename='js/series_filter.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/xlsx_export.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/ai_report.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/stat_report.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/due_diligence.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/evaluation.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/insights.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/data_listing.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/build_badge.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/chart_explorer.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/reset.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/source.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/converter.js') }}"></script>
-  {% if not wl %}<script src="{{ url_for('static', filename='js/water_leak.js') }}"></script>{% endif %}
-  <script src="{{ url_for('static', filename='js/history.js') }}"></script>
+<script src="{{ asset('js/busy.js') }}"></script>
+<script src="{{ asset('js/email.js') }}"></script>
+{% if wl %}<script src="{{ asset('js/wl_mode.js') }}"></script>
+<script src="{{ asset('js/wl_utility.js') }}" defer></script>
+{% endif %}<script src="{{ asset('js/app.js') }}"></script>
+<script src="{{ asset('js/series_filter.js') }}"></script>
+  <script src="{{ asset('js/xlsx_export.js') }}"></script>
+  <script src="{{ asset('js/ai_report.js') }}"></script>
+  <script src="{{ asset('js/stat_report.js') }}"></script>
+  <script src="{{ asset('js/due_diligence.js') }}"></script>
+  <script src="{{ asset('js/evaluation.js') }}"></script>
+  <script src="{{ asset('js/insights.js') }}"></script>
+  <script src="{{ asset('js/cost.js') }}"></script>
+  <script src="{{ asset('js/theme.js') }}"></script>
+  <script src="{{ asset('js/data_listing.js') }}"></script>
+  <script src="{{ asset('js/build_badge.js') }}"></script>
+  <script src="{{ asset('js/chart_explorer.js') }}"></script>
+  <script src="{{ asset('js/reset.js') }}"></script>
+  <script src="{{ asset('js/source.js') }}"></script>
+  <script src="{{ asset('js/converter.js') }}"></script>
+  {% if not wl %}<script src="{{ asset('js/water_leak.js') }}"></script>{% endif %}
+  {% if not wl %}<script src="{{ asset('js/summary.js') }}"></script>{% endif %}
+  <script src="{{ asset('js/history.js') }}"></script>
 </body>
 </html>

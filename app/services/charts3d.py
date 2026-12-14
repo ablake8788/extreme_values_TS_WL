@@ -516,7 +516,7 @@ def events_and_directions(mt):
     a2.set_yticks([j * 0.8 + 0.27 for j in range(4)]); a2.set_yticklabels([r[0] for r in rows], fontsize=7, ha="left")
     _head(fig, 0.52, 0.985, "Extreme readings by direction and time of day", 10)
     _legend(fig, [Patch(color=c, label=l) for l, c in rows], loc="upper left", ncol=4, anchor=(0.515, 0.92))
-    return _png(fig, "Lighter colour = night. Investigate = Confirmed shift, Review = Persistent, Monitor = shorter events.", dpi=130)
+    return _png(fig, "Lighter color = night. Investigate = Confirmed shift, Review = Persistent, Monitor = shorter events.", dpi=130)
 
 
 def daily_overview(df, gaps, unit=""):
@@ -556,7 +556,7 @@ def daily_overview(df, gaps, unit=""):
             _wall_span(a1, x0, x1, 1.1, floor, top, GAP, 0.8); _floor_span(a1, x0, x1, -0.1, 1.1, floor, GAP, 0.95)
     from app.services.report_generator import frame_series
     series = frame_series(df)
-    if len(series) > 1:     # one daily mean per site / SensorID, each in its own colour and lane
+    if len(series) > 1:     # one daily mean per site / SensorID, each in its own color and lane
         hs = []
         for (label, color, m), y0 in zip(series, np.linspace(0.0, 0.55, len(series))):
             ds = df[m].set_index("Timestamp").Value.resample("D").agg(["mean", "min", "max"]).dropna()
@@ -669,7 +669,7 @@ def month_detail(s, gaps, title="", unit=""):
     from app.services.report_generator import frame_series
     series = frame_series(s)
     lanes = [0.0] if len(series) < 2 else list(np.linspace(0.0, 0.5, len(series)))
-    if len(series) > 1:     # one value ribbon per site / SensorID, each in its own colour and lane
+    if len(series) > 1:     # one value ribbon per site / SensorID, each in its own color and lane
         for (label, color, m), y0 in zip(series, lanes):
             o = np.argsort(x[m], kind="stable")
             _ribbon(ax, x[m][o], v[m][o], depth=0.08, color=color, floor=floor, y0=y0, lw=0.8)
@@ -705,7 +705,7 @@ def month_detail(s, gaps, title="", unit=""):
 
 
 # ------------------------------------------------- chart explorer (on screen)
-EXPLORER_STATES = {                      # same colours as chart_explorer.js
+EXPLORER_STATES = {                      # same colors as chart_explorer.js
     "Extreme triggered": "#f59e0b",
     "Extreme/elevated": "#f97316",
     "Persistent": "#ef4444",
@@ -717,7 +717,7 @@ EXPLORER_STATES = {                      # same colours as chart_explorer.js
 def explorer_chart(rows: pd.DataFrame, title: str, subtitle: str = "", value_label: str = "Value",
                    show: dict | None = None, footer: str = "", outside_label: str = "") -> bytes:
     """3D picture of what the chart explorer shows (one view or one page):
-    value ribbon, moving average, limits band and state-coloured extremes,
+    value ribbon, moving average, limits band and state-colored extremes,
     honouring the explorer's Value / Moving avg / Limits / Extremes switches."""
     show = {"value": True, "ma": True, "limits": True, "extremes": True, **(show or {})}
     t = rows.copy()

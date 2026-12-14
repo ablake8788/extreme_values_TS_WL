@@ -13,7 +13,15 @@ file_converter.py - the Utility tab: convert a sensor export file into the layou
                      db_outside  the outside temperature saved in the history database (converter_db.py),
                               by site, day and hour
                      date / time / epoch   derived from a date-time (or Date + Time) source column
+                     sensor_list  "name: triggered" from a sensor column (+ an optional triggered / status
+                              column); with grouping, the sensors of one incident joined with ", "
+                              (water leak template: Status - Sensors)
+                     pattern  text with {source column} placeholders, e.g.
+                              "Detected leak event from sensor group {Floor}"
                      empty    left blank
+                   mapping["__group"] = [source columns]: one result row per distinct combination of
+                   those columns (e.g. one row per incident from an export with one row per sensor);
+                   sensor_list values are joined, other columns take the first value found
   4. result        .xlsx in the template layout (header + units row + rows, the template's other
                    sheets copied), saved in the converter folder - ready for Upload on the Analysis tab
 
@@ -29,7 +37,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 MAX_CHOICES = 50          # distinct values offered in a dropdown
-MODES = ("source", "fixed", "per_key", "lookup", "db_outside", "date", "time", "epoch", "empty")
+MODES = ("source", "fixed", "per_key", "lookup", "db_outside", "date", "time", "epoch", "sensor_list", "pattern", "empty")
 
 
 class ConvertError(ValueError):
@@ -91,6 +99,8 @@ def _is_units_row(row, data_rows) -> bool:
     vals = [v for v in row if v not in (None, "")]
     if not vals or not all(isinstance(v, str) and len(v) <= 40 for v in vals):
         return False
+    if not data_rows:     # a template with no data yet: a row of formats / placeholders (water leak template)
+        return any(re.search(r"MM/DD|hh:mm|YYYY|\[.+\]|comma-separated", v) for v in vals)
     for j, v in enumerate(row):
         if v in (None, ""):
             continue
@@ -427,6 +437,15 @@ def convert(source_path, template_path, mapping: dict, source_sheet=None, templa
                           str(rule.get("site") or "").strip().lower(), rule["_table"])))
         elif mode in ("date", "time"):
             plan.append((t, mode, col(rule.get("column")), None))
+        elif mode == "sensor_list":
+            plan.append((t, mode, col(rule.get("column")), col(rule.get("triggered_column"), False)))
+        elif mode == "pattern":
+            text = str(rule.get("text") or "")
+            names = re.findall(r"\{([^{}]+)\}", text)
+            missing = [n for n in names if n not in s_idx]
+            if missing:
+                raise ConvertError(f"'{t}': the source file has no column {', '.join(missing)} (used in the text).")
+            plan.append((t, mode, None, (text, {n: s_idx[n] for n in names})))
         elif mode == "epoch":
             if not rule.get("tz_column") and not rule.get("tz"):
                 raise ConvertError(f"'{t}': choose the time zone column or type a time zone (e.g. America/New_York).")
@@ -468,6 +487,17 @@ def convert(source_path, template_path, mapping: dict, source_sheet=None, templa
                 v = datetime.combine(d, time()) if d else None
             elif mode == "time":
                 v = as_time(r[j])
+            elif mode == "sensor_list":
+                name = r[j]
+                if name in (None, ""):
+                    v = None
+                else:
+                    trig = r[extra] if extra is not None else None
+                    on = str(trig).strip().lower() in ("true", "1", "yes", "y", "on", "wet", "triggered", "active", "alarm")
+                    v = f"{str(name).strip()}: {'true' if on else 'false'}"
+            elif mode == "pattern":
+                text, idx = extra
+                v = re.sub(r"\{([^{}]+)\}", lambda m: _show_text(r[idx[m.group(1)]]), text).strip() or None
             elif mode == "epoch":
                 tj, zj, tz = extra
                 v = epoch(r[j], r[tj] if tj is not None else (r[j] if isinstance(r[j], datetime) else None),
@@ -483,6 +513,13 @@ def convert(source_path, template_path, mapping: dict, source_sheet=None, templa
             else:
                 st["filled"] += 1
         out_rows.append(vals)
+    group = [c for c in (mapping.get("__group") or []) if c]
+    if group:
+        out_rows = _group_rows(out_rows, [r for r in rows], [col(c) for c in group],
+                               [m == "sensor_list" for _, m, _, _ in plan])
+        grouped = {"columns": group, "result_rows": len(out_rows)}
+    else:
+        grouped = None
     head = [(headers or {}).get(t) or t for t in tpl["columns"]]
     unit_row = None
     if tpl["units"] is not None or any((units or {}).values()):
@@ -490,7 +527,42 @@ def convert(source_path, template_path, mapping: dict, source_sheet=None, templa
         unit_row = [((units or {}).get(t) if (units or {}).get(t) is not None else base[i]) or None
                     for i, t in enumerate(tpl["columns"])]
     return {"sheet": tpl["sheet"], "columns": head, "units": unit_row, "rows": out_rows,
-            "stats": stats, "source_rows": len(src["rows"])}
+            "stats": stats, "source_rows": len(src["rows"]), "grouped": grouped}
+
+
+def _show_text(v) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, datetime):
+        return v.strftime("%m/%d/%Y %H:%M:%S")
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v).strip()
+
+
+def _group_rows(out_rows: list, src_rows: list, key_idx: list, joined: list) -> list:
+    """One row per distinct key (in first-seen order): joined columns (sensor lists) collect their
+    distinct values with ", ", the other columns keep the first value that is not empty."""
+    merged, order = {}, []
+    for vals, r in zip(out_rows, src_rows):
+        key = tuple(_show_text(r[j]) for j in key_idx)
+        if key not in merged:
+            merged[key] = [list(vals), [[] for _ in vals]]
+            order.append(key)
+        row, parts = merged[key]
+        for i, v in enumerate(vals):
+            if joined[i]:
+                if v is not None:
+                    for p in str(v).split(", "):
+                        if p and p not in parts[i]:
+                            parts[i].append(p)
+            elif row[i] is None and v is not None:
+                row[i] = v
+    out = []
+    for key in order:
+        row, parts = merged[key]
+        out.append([", ".join(parts[i]) or None if joined[i] else v for i, v in enumerate(row)])
+    return out
 
 
 # ------------------------------------------------------------------ writing

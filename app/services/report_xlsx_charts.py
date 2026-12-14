@@ -1,7 +1,7 @@
 """
 report_xlsx_charts.py - PNG charts for the Excel results report (matplotlib).
 
-Every function returns PNG bytes. Colours are the validated categorical slots
+Every function returns PNG bytes. Colors are the validated categorical slots
 (blue, orange, aqua) on a white surface; thin marks, hairline grid, one axis
 per chart (small multiples instead of dual axes).
 """

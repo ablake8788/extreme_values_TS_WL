@@ -233,6 +233,53 @@ def run_report(run_id: int):
     })
 
 
+@history_bp.post("/runs/<int:run_id>/costs")
+def run_costs(run_id: int):
+    """Cost and savings of a saved run (TS History / WL History), as the panel under the results.
+    JSON: start, end (the report period), rates; format = docx | xlsx | both also makes the files."""
+    from app.services import history_reader as hr
+
+    data = request.get_json(force=True, silent=True) or {}
+    try:
+        res = hr.cost_analysis(run_id, hr._day(data.get("start")), hr._day(data.get("end")), data.get("rates") or {})
+    except Exception as exc:
+        return _read_error(exc)
+    fmt = str(data.get("format") or "").strip().lower()
+    if fmt not in ("docx", "xlsx", "both"):
+        return jsonify(res)
+    from pathlib import Path as _P
+
+    from app.ai_settings import load_ai_settings
+    from app.routes import ai_report as ar
+    from app.services.cost_report import build_docx, build_xlsx
+    location = str(data.get("location") or "").strip()[:120] or res["label"]
+    base = f"{ar.file_base(res['label'])}_costs_{ar.period_tag(res['period_start'], res['period_end'])}"
+    try:
+        files = []
+        if fmt in ("docx", "both"):
+            files.append((base + ".docx", build_docx(res, location)))
+        if fmt in ("xlsx", "both"):
+            files.append((base + ".xlsx", build_xlsx(res, location)))
+    except Exception as exc:
+        return jsonify({"error": f"Could not build the cost report: {exc}"}), 500
+    s = load_ai_settings()
+    facts = {"period_start": res["period_start"], "period_end": res["period_end"], "location": location,
+             "report_type": "costs", "source_file": res.get("source_file"), "history_run_id": run_id,
+             **{f"cost_{k}": v for k, v in res["totals"].items()}}
+    text = {"content": None, "source": "built-in", "model": "", "removed_sentences": [],
+            "note": f"Cost and savings report from history run #{run_id}"}
+    reports = []
+    for name, blob in files:
+        saved = ar._save_copy(s.output_folder, name, blob) if ar._mode() == "local" else ""
+        token = ar._store(blob, name)
+        ar._keep_snapshot(token, facts, text, location, "", "all")
+        reports.append({"token": token, "filename": name, "size": len(blob), "saved_to": saved,
+                        "kind": _P(name).suffix.lstrip(".")})
+    res.update({"reports": reports, "base_name": base, "can_open": ar._can_open(),
+                "folder": str(s.output_folder) if (ar._mode() == "local" and s.output_folder) else ""})
+    return jsonify(res)
+
+
 @history_bp.post("/summary-chart")
 def summary_chart():
     """One chart with the readings of several runs (e.g. the sensors saved together from one file)."""
