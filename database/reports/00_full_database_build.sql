@@ -3,16 +3,17 @@
    Extreme & Change Analytics Lab TS & WL (extreme_values_TS_WL) - history database
 
    ONE script that builds the FULL database image from nothing, step by step:
-   the database PBI_Projects, schemas ta / stg, 13 tables, 7 indexes,
-   2 load procedures, 5 views, starter data, app access (server) and a check.
-   Version 1.3 image (2026-12-13): history 1.0-1.2 + Analytics TS & WL Summary.
+   the database PBI_Projects, schemas ta / stg, 14 tables, 8 indexes,
+   2 load procedures, 7 views, starter data, app access (server) and a check.
+   Version 1.4 image (2026-12-14): history 1.0-1.2 + Analytics TS & WL Summary (1.3)
+   + cost results per run and month (1.4).
 
    HOW TO RUN
      SSMS > connect to the SQL Server of [history] in config.local.ini
      (PC: localhost; server: .\SQLEXPRESS1) > File > Open > this file > F5.
-     Each step is its own batch and PRINTs "STEP n/26". Safe to run again:
+     Each step is its own batch and PRINTs "STEP n/29". Safe to run again:
      objects are created only if missing; procedures / views are replaced.
-     Another database name? Replace PBI_Projects in steps 1, 2 and 26.
+     Another database name? Replace PBI_Projects in steps 1, 2 and 29.
 
    STEPS
       1. Create the database PBI_Projects
@@ -47,46 +48,54 @@
          each Word / Excel report of a run + its facts
      16. Table ta.SummaryReport + 2 indexes
          Analytics TS & WL Summary reports (tab: Analytics TS & WL Summary)
-     17. Procedure ta.usp_LoadRawReadings
+     17. Table ta.CostResult + index
+         cost and savings of each saved run: one row per run and per month (SQL / Power BI)
+     18. Procedure ta.usp_LoadRawReadings
          ETL: stg.RawReading -> ta.RawReading
-     18. Procedure ta.usp_LoadAnalysisResults
+     19. Procedure ta.usp_LoadAnalysisResults
          ELT: stg.AnalysisResult -> ta.AnalysisResult
-     19. View ta.vw_RawReading_SourceLayout
+     20. View ta.vw_RawReading_SourceLayout
          raw readings in the original file layout
-     20. View ta.vw_Reading
+     21. View ta.vw_Reading
          one reading per sensor and time (newest upload wins)
-     21. View ta.vw_AnalysisResult_CsvLayout
+     22. View ta.vw_AnalysisResult_CsvLayout
          results in the app's CSV column order
-     22. View ta.vw_RunHistory
+     23. View ta.vw_RunHistory
          one line per analysis run (TS History / WL History)
-     23. View ta.vw_SummaryReport
+     24. View ta.vw_SummaryReport
          the saved summary reports list (no file contents)
-     24. Starter data
+     25. View ta.vw_CostResult
+         cost rows with customer, site, sensor and run
+     26. View ta.vw_CostBySiteMonth
+         cost and savings per customer, site, kind and month (newest run per sensor)
+     27. Starter data
          site Jensen Beach + sensor AHU 1 (channel 0)
-     25. App access on the SERVER (optional - changes security)
+     28. App access on the SERVER (optional - changes security)
          login + database user + read/write/execute for the account the app runs as. Only on the server 
-     26. Verify the full image
+     29. Verify the full image
          every table / view / procedure present, counts, version columns
 
    The statements are the same as in the step-by-step scripts:
      database\sql\00_create_database.sql, 01_create_schemas.sql,
      database\tables\titanium_analytics_history.sql (sections 1-8),
      database\reports\04_summary_reports_v1_3.sql,
+     database\reports\05_cost_results_v1_4.sql,
      database\sql\04_history_utility.sql (section 5, app access).
    An EXISTING older database is upgraded instead with
      database\tables\02_upgrade_history_v1_1.sql (1.0 -> 1.1),
      database\tables\03_upgrade_history_v1_2.sql (1.1 -> 1.2),
-     database\reports\04_summary_reports_v1_3.sql (1.2 -> 1.3).
+     database\reports\04_summary_reports_v1_3.sql (1.2 -> 1.3),
+     database\reports\05_cost_results_v1_4.sql (1.3 -> 1.4).
    List of every step and statement: database\reports\00_full_database_build_steps.md
    ============================================================================ */
 SET NOCOUNT ON;
 GO
 
 /* ============================================================================
-   STEP 1/26  Create the database PBI_Projects
+   STEP 1/29  Create the database PBI_Projects
    database (compatibility level 130+ for the JSON functions)
    ============================================================================ */
-PRINT 'STEP 1/26  Create the database PBI_Projects';
+PRINT 'STEP 1/29  Create the database PBI_Projects';
 GO
 
 USE master;
@@ -108,10 +117,10 @@ END
 GO
 
 /* ============================================================================
-   STEP 2/26  Switch to PBI_Projects and set the session options
+   STEP 2/29  Switch to PBI_Projects and set the session options
    USE, ANSI_NULLS, QUOTED_IDENTIFIER
    ============================================================================ */
-PRINT 'STEP 2/26  Switch to PBI_Projects and set the session options';
+PRINT 'STEP 2/29  Switch to PBI_Projects and set the session options';
 GO
 
 USE PBI_Projects;
@@ -122,10 +131,10 @@ SET QUOTED_IDENTIFIER ON;
 GO
 
 /* ============================================================================
-   STEP 3/26  Create the schemas ta (typed history) and stg (staging)
+   STEP 3/29  Create the schemas ta (typed history) and stg (staging)
    schemas ta, stg
    ============================================================================ */
-PRINT 'STEP 3/26  Create the schemas ta (typed history) and stg (staging)';
+PRINT 'STEP 3/29  Create the schemas ta (typed history) and stg (staging)';
 GO
 
 IF SCHEMA_ID(N'ta')  IS NULL EXEC (N'CREATE SCHEMA ta  AUTHORIZATION dbo');   -- core, typed history
@@ -135,10 +144,10 @@ IF SCHEMA_ID(N'stg') IS NULL EXEC (N'CREATE SCHEMA stg AUTHORIZATION dbo');   --
 GO
 
 /* ============================================================================
-   STEP 4/26  Table ta.Site
+   STEP 4/29  Table ta.Site
    sites (one row per site name)
    ============================================================================ */
-PRINT 'STEP 4/26  Table ta.Site';
+PRINT 'STEP 4/29  Table ta.Site';
 GO
 
 IF OBJECT_ID(N'ta.Site', N'U') IS NULL
@@ -153,10 +162,10 @@ CREATE TABLE ta.Site (
 GO
 
 /* ============================================================================
-   STEP 5/26  Table ta.Sensor + unique index
+   STEP 5/29  Table ta.Sensor + unique index
    sensors (channel, units, SensorID, category, location, Network Id, customer, address)
    ============================================================================ */
-PRINT 'STEP 5/26  Table ta.Sensor + unique index';
+PRINT 'STEP 5/29  Table ta.Sensor + unique index';
 GO
 
 IF OBJECT_ID(N'ta.Sensor', N'U') IS NULL
@@ -186,10 +195,10 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_Sensor_Channel_Extern
 GO
 
 /* ============================================================================
-   STEP 6/26  Table ta.SourceFile
+   STEP 6/29  Table ta.SourceFile
    the original uploaded / Live file, byte for byte
    ============================================================================ */
-PRINT 'STEP 6/26  Table ta.SourceFile';
+PRINT 'STEP 6/29  Table ta.SourceFile';
 GO
 
 IF OBJECT_ID(N'ta.SourceFile', N'U') IS NULL
@@ -221,10 +230,10 @@ CREATE TABLE ta.SourceFile (
 GO
 
 /* ============================================================================
-   STEP 7/26  Table stg.RawReading
+   STEP 7/29  Table stg.RawReading
    file rows as text (staging)
    ============================================================================ */
-PRINT 'STEP 7/26  Table stg.RawReading';
+PRINT 'STEP 7/29  Table stg.RawReading';
 GO
 
 -- Rows exactly as read from the file (all text). Filled by the app, then
@@ -246,10 +255,10 @@ CREATE TABLE stg.RawReading (
 GO
 
 /* ============================================================================
-   STEP 8/26  Table ta.RawReading + index
+   STEP 8/29  Table ta.RawReading + index
    typed readings (UTC + local time, Day/Night, value, outside temperature)
    ============================================================================ */
-PRINT 'STEP 8/26  Table ta.RawReading + index';
+PRINT 'STEP 8/29  Table ta.RawReading + index';
 GO
 
 IF OBJECT_ID(N'ta.RawReading', N'U') IS NULL
@@ -278,10 +287,10 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_RawReading_Sensor_Utc
 GO
 
 /* ============================================================================
-   STEP 9/26  Table ta.ReferenceDocument
+   STEP 9/29  Table ta.ReferenceDocument
    versions of Titanium_analytics.docx
    ============================================================================ */
-PRINT 'STEP 9/26  Table ta.ReferenceDocument';
+PRINT 'STEP 9/29  Table ta.ReferenceDocument';
 GO
 
 IF OBJECT_ID(N'ta.ReferenceDocument', N'U') IS NULL
@@ -297,10 +306,10 @@ CREATE TABLE ta.ReferenceDocument (
 GO
 
 /* ============================================================================
-   STEP 10/26  Table ta.AnalysisRun
+   STEP 10/29  Table ta.AnalysisRun
    who / when / which file / all parameters / app build
    ============================================================================ */
-PRINT 'STEP 10/26  Table ta.AnalysisRun';
+PRINT 'STEP 10/29  Table ta.AnalysisRun';
 GO
 
 IF OBJECT_ID(N'ta.AnalysisRun', N'U') IS NULL
@@ -359,10 +368,10 @@ CREATE TABLE ta.AnalysisRun (
 GO
 
 /* ============================================================================
-   STEP 11/26  Table ta.ResultFile
+   STEP 11/29  Table ta.ResultFile
    the results CSV, byte for byte
    ============================================================================ */
-PRINT 'STEP 11/26  Table ta.ResultFile';
+PRINT 'STEP 11/29  Table ta.ResultFile';
 GO
 
 -- The results file (CSV written by the app from the analysis, one row per kept reading)
@@ -386,10 +395,10 @@ CREATE TABLE ta.ResultFile (
 GO
 
 /* ============================================================================
-   STEP 12/26  Table stg.AnalysisResult
+   STEP 12/29  Table stg.AnalysisResult
    results CSV rows as text (staging)
    ============================================================================ */
-PRINT 'STEP 12/26  Table stg.AnalysisResult';
+PRINT 'STEP 12/29  Table stg.AnalysisResult';
 GO
 
 -- The CSV rows loaded as-is (all text), same 30 columns as the file
@@ -435,10 +444,10 @@ CREATE TABLE stg.AnalysisResult (
 GO
 
 /* ============================================================================
-   STEP 13/26  Table ta.AnalysisResult + 2 indexes
+   STEP 13/29  Table ta.AnalysisResult + 2 indexes
    typed results, one row per reading
    ============================================================================ */
-PRINT 'STEP 13/26  Table ta.AnalysisResult + 2 indexes';
+PRINT 'STEP 13/29  Table ta.AnalysisResult + 2 indexes';
 GO
 
 IF OBJECT_ID(N'ta.AnalysisResult', N'U') IS NULL
@@ -493,10 +502,10 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AnalysisResult_NotNor
 GO
 
 /* ============================================================================
-   STEP 14/26  Table ta.TimeGap
+   STEP 14/29  Table ta.TimeGap
    readings removed by Max time gap
    ============================================================================ */
-PRINT 'STEP 14/26  Table ta.TimeGap';
+PRINT 'STEP 14/29  Table ta.TimeGap';
 GO
 
 IF OBJECT_ID(N'ta.TimeGap', N'U') IS NULL
@@ -521,10 +530,10 @@ CREATE TABLE ta.TimeGap (
 GO
 
 /* ============================================================================
-   STEP 15/26  Table ta.Report + index
+   STEP 15/29  Table ta.Report + index
    each Word / Excel report of a run + its facts
    ============================================================================ */
-PRINT 'STEP 15/26  Table ta.Report + index';
+PRINT 'STEP 15/29  Table ta.Report + index';
 GO
 
 IF OBJECT_ID(N'ta.Report', N'U') IS NULL
@@ -562,10 +571,10 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Report_Run')
 GO
 
 /* ============================================================================
-   STEP 16/26  Table ta.SummaryReport + 2 indexes
+   STEP 16/29  Table ta.SummaryReport + 2 indexes
    Analytics TS & WL Summary reports (tab: Analytics TS & WL Summary)
    ============================================================================ */
-PRINT 'STEP 16/26  Table ta.SummaryReport + 2 indexes';
+PRINT 'STEP 16/29  Table ta.SummaryReport + 2 indexes';
 GO
 
 IF OBJECT_ID(N'ta.SummaryReport', N'U') IS NULL
@@ -624,10 +633,65 @@ END
 GO
 
 /* ============================================================================
-   STEP 17/26  Procedure ta.usp_LoadRawReadings
+   STEP 17/29  Table ta.CostResult + index
+   cost and savings of each saved run: one row per run and per month (SQL / Power BI)
+   ============================================================================ */
+PRINT 'STEP 17/29  Table ta.CostResult + index';
+GO
+
+IF OBJECT_ID(N'ta.CostResult', N'U') IS NULL
+BEGIN
+    CREATE TABLE ta.CostResult (
+        CostResultId     BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_CostResult PRIMARY KEY,
+        AnalysisRunId    INT             NOT NULL CONSTRAINT FK_CostResult_Run REFERENCES ta.AnalysisRun (AnalysisRunId),
+        PeriodType       VARCHAR(10)     NOT NULL,             -- 'Run' (the whole run) | 'Month'
+        PeriodStart      DATE            NOT NULL,             -- first day with data (Month: in that month)
+        PeriodEnd        DATE            NOT NULL,             -- last day with data
+        MonthStart       DATE            NULL,                 -- Month rows: the 1st of the month (for Power BI)
+        Kind             CHAR(2)         NOT NULL,             -- 'TS' (time series) | 'WL' (water leak)
+        Days             DECIMAL(9,2)    NULL,                 -- days covered by the data (Run rows)
+        Sensors          INT             NULL,
+        -- water leak
+        Incidents        INT             NULL,
+        LeakMinutes      DECIMAL(18,2)   NULL,
+        Gallons          DECIMAL(18,2)   NULL,
+        WaterCost        DECIMAL(18,2)   NULL,
+        IncidentCost     DECIMAL(18,2)   NULL,
+        -- time series
+        AbnormalHours    DECIMAL(18,2)   NULL,
+        AbnormalShare    DECIMAL(9,6)    NULL,                 -- 0..1
+        Kwh              DECIMAL(18,2)   NULL,
+        -- money ($)
+        TotalCost        DECIMAL(18,2)   NOT NULL,             -- cost in the period
+        CostPerYear      DECIMAL(18,2)   NULL,                 -- Run rows: total x 365 / days
+        Savings          DECIMAL(18,2)   NULL,                 -- savings in the period if the causes are fixed
+        SavingsPerYear   DECIMAL(18,2)   NULL,                 -- Run rows
+        RatesJson        NVARCHAR(MAX)   NULL,                 -- the [costs] rates used
+        CalculatedAtUtc  DATETIME2(0)    NOT NULL CONSTRAINT DF_CostResult_At DEFAULT SYSUTCDATETIME(),
+        AppBuild         INT             NULL,
+        CONSTRAINT UQ_CostResult UNIQUE (AnalysisRunId, PeriodType, PeriodStart),
+        CONSTRAINT CK_CostResult_Type CHECK (PeriodType IN ('Run', 'Month')),
+        CONSTRAINT CK_CostResult_Kind CHECK (Kind IN ('TS', 'WL')),
+        CONSTRAINT CK_CostResult_Rates CHECK (RatesJson IS NULL OR ISJSON(RatesJson) = 1),
+        CONSTRAINT CK_CostResult_Period CHECK (PeriodStart <= PeriodEnd)
+    );
+    PRINT 'Created ta.CostResult';
+END
+ELSE PRINT 'ta.CostResult already there';
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_CostResult_Month')
+BEGIN
+    CREATE INDEX IX_CostResult_Month ON ta.CostResult (PeriodType, MonthStart) INCLUDE (AnalysisRunId, TotalCost, Savings);
+    PRINT 'Created IX_CostResult_Month';
+END
+GO
+
+/* ============================================================================
+   STEP 18/29  Procedure ta.usp_LoadRawReadings
    ETL: stg.RawReading -> ta.RawReading
    ============================================================================ */
-PRINT 'STEP 17/26  Procedure ta.usp_LoadRawReadings';
+PRINT 'STEP 18/29  Procedure ta.usp_LoadRawReadings';
 GO
 
 -- ETL step 2: stg.RawReading (text) -> ta.RawReading (typed)
@@ -702,10 +766,10 @@ END;
 GO
 
 /* ============================================================================
-   STEP 18/26  Procedure ta.usp_LoadAnalysisResults
+   STEP 19/29  Procedure ta.usp_LoadAnalysisResults
    ELT: stg.AnalysisResult -> ta.AnalysisResult
    ============================================================================ */
-PRINT 'STEP 18/26  Procedure ta.usp_LoadAnalysisResults';
+PRINT 'STEP 19/29  Procedure ta.usp_LoadAnalysisResults';
 GO
 
 -- ELT step 2: stg.AnalysisResult (CSV as text) -> ta.AnalysisResult (typed)
@@ -795,10 +859,10 @@ END;
 GO
 
 /* ============================================================================
-   STEP 19/26  View ta.vw_RawReading_SourceLayout
+   STEP 20/29  View ta.vw_RawReading_SourceLayout
    raw readings in the original file layout
    ============================================================================ */
-PRINT 'STEP 19/26  View ta.vw_RawReading_SourceLayout';
+PRINT 'STEP 20/29  View ta.vw_RawReading_SourceLayout';
 GO
 
 -- Raw readings in the same layout as the original file (export to recreate it)
@@ -821,10 +885,10 @@ JOIN ta.Sensor     AS s ON s.SensorId = r.SensorId;
 GO
 
 /* ============================================================================
-   STEP 20/26  View ta.vw_Reading
+   STEP 21/29  View ta.vw_Reading
    one reading per sensor and time (newest upload wins)
    ============================================================================ */
-PRINT 'STEP 20/26  View ta.vw_Reading';
+PRINT 'STEP 21/29  View ta.vw_Reading';
 GO
 
 -- One reading per sensor and time across all uploads (newest upload wins)
@@ -840,10 +904,10 @@ WHERE rn = 1;
 GO
 
 /* ============================================================================
-   STEP 21/26  View ta.vw_AnalysisResult_CsvLayout
+   STEP 22/29  View ta.vw_AnalysisResult_CsvLayout
    results in the app's CSV column order
    ============================================================================ */
-PRINT 'STEP 21/26  View ta.vw_AnalysisResult_CsvLayout';
+PRINT 'STEP 22/29  View ta.vw_AnalysisResult_CsvLayout';
 GO
 
 -- Results in the same column order as the app's results CSV
@@ -874,10 +938,10 @@ FROM ta.AnalysisResult AS a;
 GO
 
 /* ============================================================================
-   STEP 22/26  View ta.vw_RunHistory
+   STEP 23/29  View ta.vw_RunHistory
    one line per analysis run (TS History / WL History)
    ============================================================================ */
-PRINT 'STEP 22/26  View ta.vw_RunHistory';
+PRINT 'STEP 23/29  View ta.vw_RunHistory';
 GO
 
 -- History overview: one line per analysis run
@@ -914,10 +978,10 @@ JOIN ta.Site        AS si ON si.SiteId = se.SiteId;
 GO
 
 /* ============================================================================
-   STEP 23/26  View ta.vw_SummaryReport
+   STEP 24/29  View ta.vw_SummaryReport
    the saved summary reports list (no file contents)
    ============================================================================ */
-PRINT 'STEP 23/26  View ta.vw_SummaryReport';
+PRINT 'STEP 24/29  View ta.vw_SummaryReport';
 GO
 
 CREATE OR ALTER VIEW ta.vw_SummaryReport AS
@@ -929,10 +993,59 @@ FROM ta.SummaryReport;
 GO
 
 /* ============================================================================
-   STEP 24/26  Starter data
+   STEP 25/29  View ta.vw_CostResult
+   cost rows with customer, site, sensor and run
+   ============================================================================ */
+PRINT 'STEP 25/29  View ta.vw_CostResult';
+GO
+
+CREATE OR ALTER VIEW ta.vw_CostResult AS
+SELECT c.CostResultId, c.AnalysisRunId, ar.RunAtUtc, ar.RunBy, c.PeriodType, c.PeriodStart, c.PeriodEnd, c.MonthStart,
+       c.Kind, se.Customer, si.SiteName, se.SensorCategory, se.ChannelName, se.SensorExternalId, se.NetworkId,
+       ar.ValueColumn, sf.FileName, c.Days, c.Sensors, c.Incidents, c.LeakMinutes, c.Gallons, c.WaterCost, c.IncidentCost,
+       c.AbnormalHours, c.AbnormalShare, c.Kwh, c.TotalCost, c.CostPerYear, c.Savings, c.SavingsPerYear,
+       c.RatesJson, c.CalculatedAtUtc, c.AppBuild, ar.SensorId
+FROM ta.CostResult AS c
+JOIN ta.AnalysisRun AS ar ON ar.AnalysisRunId = c.AnalysisRunId
+JOIN ta.Sensor      AS se ON se.SensorId = ar.SensorId
+JOIN ta.Site        AS si ON si.SiteId = se.SiteId
+JOIN ta.SourceFile  AS sf ON sf.SourceFileId = ar.SourceFileId;
+GO
+
+/* ============================================================================
+   STEP 26/29  View ta.vw_CostBySiteMonth
+   cost and savings per customer, site, kind and month (newest run per sensor)
+   ============================================================================ */
+PRINT 'STEP 26/29  View ta.vw_CostBySiteMonth';
+GO
+
+CREATE OR ALTER VIEW ta.vw_CostBySiteMonth AS
+WITH m AS (
+    SELECT v.*, ROW_NUMBER() OVER (PARTITION BY v.SensorId, v.ValueColumn, v.MonthStart
+                                   ORDER BY v.RunAtUtc DESC, v.AnalysisRunId DESC) AS Newest
+    FROM ta.vw_CostResult AS v
+    WHERE v.PeriodType = 'Month'
+)
+SELECT Customer, SiteName, Kind, MonthStart,
+       COUNT(DISTINCT SensorId)        AS Sensors,
+       COUNT(DISTINCT AnalysisRunId)   AS Runs,
+       SUM(Incidents)                  AS Incidents,
+       SUM(LeakMinutes)                AS LeakMinutes,
+       SUM(Gallons)                    AS Gallons,
+       SUM(AbnormalHours)              AS AbnormalHours,
+       SUM(Kwh)                        AS Kwh,
+       SUM(TotalCost)                  AS TotalCost,
+       SUM(Savings)                    AS Savings
+FROM m
+WHERE Newest = 1
+GROUP BY Customer, SiteName, Kind, MonthStart;
+GO
+
+/* ============================================================================
+   STEP 27/29  Starter data
    site Jensen Beach + sensor AHU 1 (channel 0)
    ============================================================================ */
-PRINT 'STEP 24/26  Starter data';
+PRINT 'STEP 27/29  Starter data';
 GO
 
 IF NOT EXISTS (SELECT 1 FROM ta.Site WHERE SiteName = N'Jensen Beach')
@@ -946,10 +1059,10 @@ IF NOT EXISTS (SELECT 1 FROM ta.Sensor se JOIN ta.Site si ON si.SiteId = se.Site
 GO
 
 /* ============================================================================
-   STEP 25/26  App access on the SERVER (optional - changes security)
+   STEP 28/29  App access on the SERVER (optional - changes security)
    login + database user + read/write/execute for the account the app runs as. Only on the server (the app runs there as NT AUTHORITY\SYSTEM); on the PC the app runs as you and this step is not needed. Set @AppAccount = N'' to skip it.
    ============================================================================ */
-PRINT 'STEP 25/26  App access on the SERVER (optional - changes security)';
+PRINT 'STEP 28/29  App access on the SERVER (optional - changes security)';
 GO
 
 DECLARE @AppAccount sysname = N'NT AUTHORITY\SYSTEM';     -- N'' = skip this step
@@ -968,16 +1081,16 @@ ELSE PRINT '   skipped (no app account)';
 GO
 
 /* ============================================================================
-   STEP 26/26  Verify the full image
+   STEP 29/29  Verify the full image
    every table / view / procedure present, counts, version columns
    ============================================================================ */
-PRINT 'STEP 26/26  Verify the full image';
+PRINT 'STEP 29/29  Verify the full image';
 GO
 
 USE PBI_Projects;
 GO
 
--- every object of the full image: expect 20 rows with Present = 'yes'
+-- every object of the full image: expect 23 rows with Present = 'yes'
 SELECT x.ObjectName, x.ObjectType,
        CASE WHEN OBJECT_ID(x.ObjectName, x.ObjectType) IS NULL THEN 'MISSING' ELSE 'yes' END AS Present
 FROM (VALUES
@@ -994,17 +1107,20 @@ FROM (VALUES
     ('ta.TimeGap', 'U'),
     ('ta.Report', 'U'),
     ('ta.SummaryReport', 'U'),
+    ('ta.CostResult', 'U'),
     ('ta.vw_RawReading_SourceLayout', 'V'),
     ('ta.vw_Reading', 'V'),
     ('ta.vw_AnalysisResult_CsvLayout', 'V'),
     ('ta.vw_RunHistory', 'V'),
     ('ta.vw_SummaryReport', 'V'),
+    ('ta.vw_CostResult', 'V'),
+    ('ta.vw_CostBySiteMonth', 'V'),
     ('ta.usp_LoadRawReadings', 'P'),
     ('ta.usp_LoadAnalysisResults', 'P')
 ) AS x(ObjectName, ObjectType)
 ORDER BY CASE WHEN OBJECT_ID(x.ObjectName, x.ObjectType) IS NULL THEN 0 ELSE 1 END, x.ObjectType, x.ObjectName;
 
--- counts: stg 2 tables; ta 11 tables, 5 views, 2 procedures
+-- counts: stg 2 tables; ta 12 tables, 7 views, 2 procedures
 SELECT s.name AS [schema], o.type_desc, COUNT(*) AS objects
 FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id
 WHERE s.name IN ('ta', 'stg') AND o.type IN ('U', 'V', 'P')
@@ -1015,7 +1131,8 @@ SELECT COL_LENGTH('ta.SourceFile', 'SourceType')            AS v1_1_SourceType,
        COL_LENGTH('ta.AnalysisRun', 'MaxGapMinutes')        AS v1_1_MaxGapMinutes,
        COL_LENGTH('ta.Sensor', 'NetworkId')                 AS v1_2_NetworkId,
        COL_LENGTH('ta.AnalysisResult', 'OutsideTemperature') AS v1_2_OutsideTemperature,
-       OBJECT_ID('ta.SummaryReport')                        AS v1_3_SummaryReport;
+       OBJECT_ID('ta.SummaryReport')                        AS v1_3_SummaryReport,
+       OBJECT_ID('ta.CostResult')                           AS v1_4_CostResult;
 
 -- the database itself
 SELECT name, compatibility_level, state_desc, recovery_model_desc,
@@ -1024,5 +1141,5 @@ FROM sys.databases WHERE name = N'PBI_Projects';
 PRINT '   check the result grids: no MISSING rows';
 GO
 
-PRINT 'Full database image built: 26 steps done.';
+PRINT 'Full database image built: 29 steps done.';
 GO

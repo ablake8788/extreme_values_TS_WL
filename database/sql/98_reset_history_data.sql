@@ -64,6 +64,8 @@ BEGIN TRY
     TRUNCATE TABLE ta.TimeGap;
     TRUNCATE TABLE ta.RawReading;
 
+    IF OBJECT_ID(N'ta.CostResult', N'U') IS NOT NULL TRUNCATE TABLE ta.CostResult;   -- 05_cost_results_v1_4.sql
+
     -- tables other tables point to: DELETE, children before parents
     DELETE FROM ta.Report;
     DELETE FROM ta.ResultFile;

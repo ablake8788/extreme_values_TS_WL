@@ -446,11 +446,13 @@ def report_files():
         chart = render_chart_png(result.table, value_column, ext_params)
         markdown = generate_markdown_report(result.table, result.summary, ext_params, chg_params,
                                             value_column=value_column, source_filename=filename)
+        from app.services import cost_section
+        cost = cost_section.for_analysis(data, result.table)        # Cost and savings figures section
         files = []
         if fmt in ("docx", "both"):
-            files.append((base + ".docx", build_docx(markdown, chart, heading)))
+            files.append((base + ".docx", cost_section.add_to_docx(build_docx(markdown, chart, heading), cost)))
         if fmt in ("xlsx", "both"):
-            files.append((base + ".xlsx", build_xlsx(markdown, chart, result.table, include_data, heading)))
+            files.append((base + ".xlsx", build_xlsx(markdown, chart, result.table, include_data, heading, cost=cost)))
     except Exception as exc:
         return jsonify({"error": f"Could not build the report files: {exc}"}), 500
 
@@ -646,6 +648,8 @@ def due_diligence_report():
         blob, summary = build_due_diligence(timestamps, values, result, ext_params, chg_params, weights,
                                             location=location, units=units, source_name=filename,
                                             value_column=value_column, chart_png=chart)
+        from app.services import cost_section
+        blob = cost_section.add_to_docx(blob, cost_section.for_analysis(data, result.table))
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": f"Could not build the due diligence report: {exc}"}), 500
 
@@ -685,6 +689,8 @@ def evaluation_report():
     try:
         blob, summary = build_evaluation(timestamps, values, result, ext_params, chg_params, weights,
                                          location=location, units=units, source_name=filename, value_column=value_column)
+        from app.services import cost_section
+        blob = cost_section.add_to_docx(blob, cost_section.for_analysis(data, result.table))
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": f"Could not build the evaluation report: {exc}"}), 500
     s = load_ai_settings()
@@ -767,6 +773,8 @@ def insights_report():
                 series_chart = None
         blob = build_trends_report(ins, location=location, units=units, source_name=filename,
                                    value_column=value_column, qa=qa, series_chart=series_chart, series=series)
+        from app.services import cost_section
+        blob = cost_section.add_to_docx(blob, cost_section.for_analysis(data, result.table))
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": f"Could not build the trends report: {exc}"}), 500
     ts = pd.to_datetime(result.table["Timestamp"], errors="coerce").dropna()

@@ -213,6 +213,8 @@
       fd.append('file_base', source === 'file' ? (savedCsvFile ? savedCsvFile.name : '') : (window.TAL_SOURCE_NAME || ''));
       const hs = window.TAL_HISTORY_STATUS || {};
       if (source !== 'file' && hs.auto_save && window.TAL_HISTORY_RUN_ID) fd.append('run_id', window.TAL_HISTORY_RUN_ID);
+      // the analysis behind the results: the Cost and savings figures section (WL needs the readings file)
+      if (source !== 'file' && window.TAL_lastAnalyze && window.TAL_lastAnalyze.body) fd.append('analysis', JSON.stringify(window.TAL_lastAnalyze.body));
       const res = await fetch('/api/ai-report', { method: 'POST', body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);

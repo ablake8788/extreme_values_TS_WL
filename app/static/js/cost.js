@@ -53,9 +53,13 @@
       .co-box .co-card .v { font-size: 18px; font-weight: 700; color: var(--ti-text, #1f2a33); font-variant-numeric: tabular-nums; }
       .co-box .co-card.save { border-color: #9fd3b4; background: #f3fbf6; } .co-box .co-card.save .v { color: #1e6b3e; }
       .co-box h4 { margin: 14px 0 6px; font-size: 15px; }
-      .co-box table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      .co-box table { width: 100%; min-width: 0; border-collapse: collapse; font-size: 13px; }
+      .co-box table.co-recs { table-layout: fixed; }
+      .co-box table.co-recs th:nth-child(1) { width: 34px; } .co-box table.co-recs th:nth-child(2) { width: 48%; }
+      .co-box table.co-recs th:nth-child(4) { width: 110px; }
       .co-box th { background: #f3f5f7; color: #3a4753; font-weight: 600; text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--ti-line, #d5dbe1); }
-      .co-box td { padding: 6px 8px; border-bottom: 1px solid var(--ti-line-soft, #eef1f4); vertical-align: top; }
+      .co-box td { padding: 6px 8px; border-bottom: 1px solid var(--ti-line-soft, #eef1f4); vertical-align: top;
+        white-space: normal; overflow-wrap: break-word; }
       .co-box td.num, .co-box th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
       .co-box .co-note { font-size: 12px; color: var(--ti-muted, #5d6975); font-style: italic; margin: 8px 0 0; }
       .co-box .sr-files { margin:14px 0 4px; padding:8px 12px; background:#f3f7ff; border:1px solid #c9d8f6; border-radius:6px; }
@@ -164,7 +168,7 @@
       $('[data-co=out]').innerHTML = `
         <div class="co-cards">${cards.join('')}</div>
         <h4>Recommendations, ranked by savings</h4>
-        ${recs.length ? `<table><thead><tr><th>#</th><th>Recommendation</th><th>Why</th><th class="num">Saving / year</th></tr></thead><tbody>
+        ${recs.length ? `<table class="co-recs"><thead><tr><th>#</th><th>Recommendation</th><th>Why</th><th class="num">Saving / year</th></tr></thead><tbody>
           ${recs.map((x) => `<tr><td>${x.priority}</td><td><b>${esc(x.title)}</b><br><span style="color:#5d6975">${esc(x.action)}</span></td>
             <td>${esc(x.why)}</td><td class="num">${x.saving_per_year ? usd(x.saving_per_year) : '-'}</td></tr>`).join('')}</tbody></table>`
           : '<p>No cost-relevant findings in this period.</p>'}

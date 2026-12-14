@@ -297,3 +297,23 @@ def test_switched_off_status_and_button_refused(monkeypatch):
     assert c.get("/api/history/status").get_json()["enabled"] is False
     r = c.post("/api/history/save-analysis", json={"token": "x.csv", "value_column": "v"})
     assert r.status_code == 400 and "switched off" in r.get_json()["error"]
+
+
+def test_cost_results_are_saved_with_the_run(db):
+    """ta.CostResult (05_cost_results_v1_4.sql): one Run row and one row per month, written at the end of the save."""
+    db.cost_table = True
+    c = _client()
+    d = _analyze(c, _upload(c)["token"])
+    assert d["history"]["status"] == "saved"
+    rows = db.rows("ta.CostResult")
+    run = [r for r in rows if r["PeriodType"] == "Run"]
+    assert len(run) == 1 and run[0]["AnalysisRunId"] == 1 and run[0]["Kind"] == "TS"
+    assert run[0]["AbnormalHours"] is not None and run[0]["Incidents"] is None and "energy_price_kwh" in run[0]["RatesJson"]
+    months = [r for r in rows if r["PeriodType"] == "Month"]
+    assert months and abs(sum(m["TotalCost"] for m in months) - run[0]["TotalCost"]) < 0.05
+
+
+def test_save_works_without_the_cost_results_table(db):
+    c = _client()
+    d = _analyze(c, _upload(c)["token"])
+    assert d["history"]["status"] == "saved" and db.rows("ta.CostResult") == []

@@ -191,7 +191,7 @@ def build_docx(markdown: str, chart_png: bytes | None, heading: str = "") -> byt
 
 # ------------------------------------------------------------------ Excel
 def build_xlsx(markdown: str, chart_png: bytes | None, table: pd.DataFrame | None = None,
-               include_data: bool = True, heading: str = "") -> bytes:
+               include_data: bool = True, heading: str = "", cost: dict | None = None) -> bytes:
     from openpyxl import Workbook
     from openpyxl.drawing.image import Image as XLImage
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -260,6 +260,9 @@ def build_xlsx(markdown: str, chart_png: bytes | None, table: pd.DataFrame | Non
             ws.cell(r, 1, plain(blk[1])).alignment = wrap
             r += 1
 
+    if cost:                                  # Cost and savings figures (services/cost_section.py)
+        from app.services.cost_section import add_sheet
+        add_sheet(wb, cost)
     pending = _data_sheet(wb, table) if include_data and table is not None and len(table) else None
     buf = io.BytesIO()
     wb.save(buf)

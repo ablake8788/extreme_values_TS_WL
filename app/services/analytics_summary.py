@@ -713,6 +713,18 @@ def build_summary(sources: list, *, start=None, end=None, description: str = "",
                               f"of 24 hours or more (longest {w.get('longest_min', 0) / 1440:,.1f} days). The model assumes water "
                               "flows for the whole time a sensor is wet, so a sensor left wet can inflate the gallons; cap the "
                               "minutes per incident or check those sensors.")
+    cost_history = []                       # the site's cost history from the saved runs (ta.CostResult)
+    try:
+        from app.services.cost_results import site_history
+        for s in sources:
+            site_one = (s.get("site") or "").strip()
+            if site_one and "," not in site_one and "+" not in site_one \
+                    and not any(h["site"] == site_one and h["kind"] == s["kind"] for h in cost_history):
+                rows_h = site_history(site_one, s["kind"])
+                if rows_h:
+                    cost_history.append({"site": site_one, "kind": s["kind"], "rows": rows_h})
+    except Exception:  # noqa: BLE001
+        cost_history = []
     bench = []
     rd = rates.__dict__
     for label, key, fmt, ref, assess in COST_BENCHMARKS:
@@ -878,6 +890,7 @@ def build_summary(sources: list, *, start=None, end=None, description: str = "",
         "speed_rows": speed_rows, "page_rows": page_rows, "scale_rows": scale_rows, "peak_memory_mb": peak,
         "accuracy": {"ok": rc_ok, "total": rc_tot, "series": rc_series}, "detection_rows": det_rows,
         "detection_notes": det_notes, "cost_rows": cost_rows, "cost_notes": cost_notes, "cost_benchmarks": bench,
+        "cost_history": cost_history,
         "rates": dict(rd), "security": checks, "recommendations": recommendations, "limits": LIMITS,
         "references": [{"title": a, "url": b, "source": c} for a, b, c in REFERENCES], "sections": sections,
         "ratings": {x["area"]: x["rating"] for x in score},

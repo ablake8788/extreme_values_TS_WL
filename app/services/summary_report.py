@@ -68,6 +68,15 @@ def tables(s: dict) -> dict:
     }
 
 
+def history_rows(h: dict) -> tuple[list, list]:
+    wl = h["kind"] == "wl"
+    head = ["Month", "Sensors", "Leak incidents / gallons" if wl else "Abnormal hours / kWh", "Cost", "Savings"]
+    return head, [[str(x.get("MonthStart"))[:7], _n(x.get("Sensors")),
+                   (f"{_n(x.get('Incidents'))} / {_n(x.get('Gallons'))} gal" if wl
+                    else f"{_n(x.get('AbnormalHours'))} h / {_n(x.get('Kwh'))} kWh"),
+                   _money(x.get("TotalCost")), _money(x.get("Savings"))] for x in h["rows"]]
+
+
 # =============================================================== Word
 def _shade(cell, hex_color):
     tcPr = cell._tc.get_or_add_tcPr()
@@ -307,6 +316,10 @@ def build_docx(s: dict) -> bytes:
     doc.add_paragraph()
     _table(doc, *tb["benchmarks"])
     _bullets(doc, s["cost_notes"])
+    for h in s.get("cost_history") or []:            # the site's cost history from the saved runs
+        p = doc.add_paragraph()
+        p.add_run(f"Cost history for {h['site']} ({h['kind'].upper()}, saved runs)").bold = True
+        _table(doc, *history_rows(h))
 
     doc.add_heading("8. Reliability, security and maintainability", level=1)
     doc.add_paragraph(s["sections"]["security_lead"])
@@ -389,6 +402,10 @@ def build_xlsx(s: dict) -> bytes:
           *tb["costs"], widths=[30, 8, 26, 40, 16, 16, 16])
     sheet(wb.create_sheet("Cost benchmarks"), ["Cost defaults against published figures"], *tb["benchmarks"],
           widths=[26, 22, 60, 50])
+    for h in s.get("cost_history") or []:
+        sheet(wb.create_sheet(f"Cost history {h['kind'].upper()}"[:31]),
+              [f"Cost history for {h['site']} ({h['kind'].upper()}, saved runs, ta.CostResult)"], *history_rows(h),
+              widths=[12, 10, 30, 16, 16])
     sec = s["security"]
     sheet(wb.create_sheet("Security"), ["Reliability, security and maintainability", s["sections"]["security_lead"]]
           + [f"In place: {x}" for x in sec["in_place"]], *tb["gaps"], widths=[40, 34, 44, 44])

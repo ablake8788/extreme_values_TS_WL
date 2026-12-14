@@ -17,6 +17,7 @@ In local mode a copy of each report is also saved to [reports] output_folder (if
 from __future__ import annotations
 
 import io
+import json
 import os
 import re
 import secrets
@@ -252,13 +253,21 @@ def make_report():
     source_name = (request.form.get("file_base") or "").strip()[:200]   # the analyzed source file (sent by the page)
     base = report_filename(location, facts, source_name, "AI")[:-len(".docx")]
 
+    from app.services import cost_section          # Cost and savings figures section
+    try:
+        analysis = json.loads(request.form.get("analysis") or "null")
+    except (TypeError, ValueError):
+        analysis = None
+    cost = (cost_section.for_analysis(analysis) if isinstance(analysis, dict) and analysis.get("token")
+            else cost_section.for_results(raw))
     files = []
     if fmt in ("docx", "both"):
-        files.append((base + ".docx", build_report(prepared, facts, text, ref_name)))
+        files.append((base + ".docx", cost_section.add_to_docx(build_report(prepared, facts, text, ref_name), cost)))
     if fmt in ("xlsx", "both"):
         try:
             files.append((base + ".xlsx", build_xlsx_report(raw, facts, text, location, units,
-                                                            Path(up.filename).name, include_data=include_data)))
+                                                            Path(up.filename).name, include_data=include_data,
+                                                            cost=cost)))
         except Exception as exc:  # keep the Word report if only the Excel part fails
             current_app.logger.exception("Excel report failed")
             if not files:

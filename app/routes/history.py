@@ -196,8 +196,11 @@ def run_report(run_id: int):
     units = str(data.get("units") or run.get("units") or "").strip()[:12]
     heading = f"{location} - Statistical report" + (f" ({units})" if units else "")
     try:
-        files = [(rep["base_name"] + ".docx", build_docx(rep["markdown"], rep["chart_png"], heading)),
-                 (rep["base_name"] + ".xlsx", build_xlsx(rep["markdown"], rep["chart_png"], rep["table"], True, heading))]
+        from app.services import cost_section          # Cost and savings figures section
+        cost = cost_section.for_run(run_id, start, end)
+        files = [(rep["base_name"] + ".docx", cost_section.add_to_docx(build_docx(rep["markdown"], rep["chart_png"], heading), cost)),
+                 (rep["base_name"] + ".xlsx", build_xlsx(rep["markdown"], rep["chart_png"], rep["table"], True, heading,
+                                                         cost=cost))]
     except Exception as exc:
         return jsonify({"error": f"Could not build the report files: {exc}"}), 500
     s = load_ai_settings()
@@ -278,6 +281,19 @@ def run_costs(run_id: int):
     res.update({"reports": reports, "base_name": base, "can_open": ar._can_open(),
                 "folder": str(s.output_folder) if (ar._mode() == "local" and s.output_folder) else ""})
     return jsonify(res)
+
+
+@history_bp.post("/cost-results/refresh")
+def cost_results_refresh():
+    """Fills ta.CostResult (database/reports/05_cost_results_v1_4.sql) for saved runs that have no cost rows yet;
+    {"all": true} recalculates every run (e.g. after the [costs] rates changed)."""
+    from app.services import cost_results
+    data = request.get_json(force=True, silent=True) or {}
+    try:
+        out = cost_results.refresh(missing_only=not bool(data.get("all")))
+    except Exception as exc:
+        return jsonify({"error": str(exc)[:600]}), 400
+    return jsonify(out)
 
 
 @history_bp.post("/summary-chart")

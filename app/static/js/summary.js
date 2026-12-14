@@ -221,6 +221,12 @@
           </div>
           <div data-su="runmsg" class="su-msg"></div>
           <div data-su="runs"></div>
+          <div class="su-btns" style="margin-top:8px">
+            <button type="button" class="secondary" data-su="costfill"
+              title="Cost and savings of each saved run in ta.CostResult (SQL / Power BI: ta.vw_CostBySiteMonth)">Update cost results (Power BI)</button>
+            <label class="su-check" style="margin:0"><input type="checkbox" data-su="costall"> recalculate all runs (after the cost rates changed)</label>
+          </div>
+          <div data-su="costmsg" class="su-msg"></div>
         </div>
         <div class="su-included" data-su="included"></div>
         <div class="su-btns" style="margin-top:10px">
@@ -259,6 +265,7 @@
     q('[data-su=untick]').onclick = () => { picked.clear(); drawRuns(); };
     panel.querySelectorAll('[data-su=gen]').forEach((b) => { b.onclick = () => generate(b.dataset.fmt); });
     q('[data-su=list]').onclick = () => listSaved();
+    q('[data-su=costfill]').onclick = costFill;
     refreshCurrent();
   }
 
@@ -382,6 +389,20 @@
     if (c.runs.length) parts.push(`${c.runs.length} saved run${c.runs.length === 1 ? '' : 's'}`);
     q('[data-su=included]').innerHTML = parts.length ? `<b>In the report:</b> ${parts.join(' · ')}`
       : '<b>In the report:</b> nothing yet - check an analysis above, upload a file, or check saved runs.';
+  }
+
+  async function costFill() {
+    const all = q('[data-su=costall]').checked;
+    const btn = q('[data-su=costfill]');
+    btn.disabled = true;
+    msg('costmsg', all ? 'Recalculating the cost results of every saved run...' : 'Filling the cost results of saved runs that have none yet...');
+    try {
+      const d = await post('/api/history/cost-results/refresh', { all });
+      msg('costmsg', `Cost results: ${d.done.toLocaleString()} run${d.done === 1 ? '' : 's'} updated (${d.rows.toLocaleString()} rows in ta.CostResult)`
+        + (d.skipped ? `, ${d.skipped} without cost figures` : '') + (d.failed ? `, ${d.failed} failed: ${esc(d.errors.join('; '))}` : '')
+        + '. Power BI / SQL: ta.vw_CostBySiteMonth.', d.failed ? 'error' : 'ok');
+    } catch (e) { msg('costmsg', `Cost results not updated: ${esc(e.message || e)}`, 'error'); }
+    finally { btn.disabled = false; }
   }
 
   // ---------------------------------------------------------------- generate

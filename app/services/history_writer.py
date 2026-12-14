@@ -590,6 +590,16 @@ def _run_job_inner(job: _Job) -> bool:
             step = "time gaps"
             _load_gaps(cur, job)
             cn.commit()
+        try:                                       # cost and savings rows for SQL / Power BI (ta.CostResult)
+            from app.services import cost_results
+            if cost_results.save(cur, job.run_id, cost_results.from_job(job), cost_results._build()):
+                cn.commit()
+        except Exception as exc:  # noqa: BLE001 - the run is saved; only its cost rows are missing
+            log.warning("History: run %s saved without cost results: %s", job.run_id, exc)
+            try:
+                cn.rollback()
+            except Exception:
+                pass
         return True
     except Exception as exc:
         log.warning("History: run %s not completed (%s): %s", job.run_id, step, exc)

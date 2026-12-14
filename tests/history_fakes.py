@@ -81,6 +81,9 @@ class FakeCursor:
         if sql.startswith("SELECT COL_LENGTH("):
             self._result = [(8 if self.db.v12 else None,)]
             return self
+        if sql.startswith("SELECT OBJECT_ID(N'ta.CostResult'"):          # 05_cost_results_v1_4.sql run?
+            self._result = [(1 if getattr(self.db, "cost_table", False) else None,)]
+            return self
         m = _INSERT.match(sql)
         if m:
             table, cols, out, values = m.groups()

@@ -27,6 +27,11 @@ DROP PROCEDURE IF EXISTS ta.usp_LoadRawReadings;
 GO
 
 /* 3. Tables - children before parents */
+DROP VIEW  IF EXISTS ta.vw_CostBySiteMonth;  -- 05_cost_results_v1_4.sql
+DROP VIEW  IF EXISTS ta.vw_CostResult;
+DROP TABLE IF EXISTS ta.CostResult;          -- -> AnalysisRun
+DROP VIEW  IF EXISTS ta.vw_SummaryReport;    -- 04_summary_reports_v1_3.sql
+DROP TABLE IF EXISTS ta.SummaryReport;
 DROP TABLE IF EXISTS ta.Report;              -- -> AnalysisRun, ResultFile, ReferenceDocument
 DROP TABLE IF EXISTS ta.AnalysisResult;      -- -> AnalysisRun
 DROP TABLE IF EXISTS stg.AnalysisResult;

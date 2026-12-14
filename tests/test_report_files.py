@@ -48,12 +48,13 @@ def test_word_and_excel_files_with_ai_style_names():
     assert "Warehouse Wh Overall Energy - Statistical report (°F)" in text
     for heading in ("1. Configuration", "2. Summary Statistics", "3. Findings", "4. Recommendations"):
         assert heading in text
-    assert len(doc.tables) == 2 and doc.tables[0].cell(0, 0).text == "Parameter"
-    assert doc.inline_shapes and len(doc.inline_shapes) == 1          # the chart
+    assert len(doc.tables) >= 2 and doc.tables[0].cell(0, 0).text == "Parameter"
+    assert "Cost and savings figures" in [p.text for p in doc.paragraphs]          # cost_section.py
+    assert doc.inline_shapes and len(doc.inline_shapes) == 2          # the chart + the cost-by-sensor chart
 
     xlsx_resp = c.get(f"/api/ai-report/file/{d['reports'][1]['token']}")
     wb = load_workbook(io.BytesIO(xlsx_resp.data))
-    assert wb.sheetnames == ["Report", "Data"]
+    assert wb.sheetnames == ["Report", "Cost and savings", "Data"]
     rep = wb["Report"]
     col_a = [rep.cell(i, 1).value for i in range(1, rep.max_row + 1)]
     assert "3. Findings" in col_a and "4. Recommendations" in col_a and "Max time gap" in col_a
@@ -71,7 +72,7 @@ def test_single_format_and_no_data_tab():
     # no file_base sent: the uploaded file's own name is used
     assert d["reports"][0]["filename"] == "Jensen_Beach_AHU1_test_report_20260105-20260108.xlsx"
     wb = load_workbook(io.BytesIO(c.get(f"/api/ai-report/file/{d['reports'][0]['token']}").data))
-    assert wb.sheetnames == ["Report"]
+    assert wb.sheetnames == ["Report", "Cost and savings"]
     d = c.post("/api/report/files", json=_payload(up["token"], format="docx")).get_json()
     assert [x["kind"] for x in d["reports"]] == ["docx"]
     assert c.post("/api/report/files", json=_payload(up["token"], format="pdf")).status_code == 400
