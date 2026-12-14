@@ -10,14 +10,16 @@
 #   1. checks the window is a normal one and that the server sees the PC's C:\download_TS_WL
 #   2. shows the package files and compares the package build with the build running now
 #   3. runs server_deploy.ps1 from the package: copy to the server's C:\download_TS_WL\deploy_<time>,
-#      Administrator window (answer Yes), backup, deploy, IIS, checks, rollback offer
+#      Administrator window (answer Yes), backup, deploy, history database upgrade (new tables /
+#      views, -NoDbUpgrade to skip), IIS, checks, rollback offer
 #
 # The deploy log is in the server's C:\download_TS_WL\deploy_<time>\deploy_log.txt.
 
 param([string]$Source = "\\tsclient\C\download_TS_WL",
       [string]$Domain = "SET-TS-WL-DOMAIN",
       [string]$AppDir = "C:\apps\extreme_values_TS_WL",
-      [switch]$Yes)
+      [switch]$Yes,
+      [switch]$NoDbUpgrade)
 
 $ErrorActionPreference = "Continue"
 function Step($t) { Write-Host ""; Write-Host "== $t ==" -ForegroundColor Cyan }
@@ -80,7 +82,8 @@ if (-not $Yes) {
 # ---------------------------------------------------------------- 3. deploy
 Step "3. Deploy (server_deploy.ps1)"
 Write-Host "  Copies the package to this server, then opens an Administrator window - answer Yes." -ForegroundColor Yellow
-& powershell.exe -ExecutionPolicy Bypass -File (Join-Path $Source "server_deploy.ps1") -Source $Source -Domain $Domain -AppDir $AppDir
+$extra = @(); if ($NoDbUpgrade) { $extra += "-NoDbUpgrade" }
+& powershell.exe -ExecutionPolicy Bypass -File (Join-Path $Source "server_deploy.ps1") -Source $Source -Domain $Domain -AppDir $AppDir @extra
 if ($LASTEXITCODE -ne 0) { Fail "server_deploy.ps1 stopped - see the messages above." }
 Write-Host ""
 Ok "STEP 3 started - follow the Administrator window. It ends with ALL CHECKS PASSED (or offers a rollback)."

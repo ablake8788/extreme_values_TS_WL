@@ -2,6 +2,7 @@
 sensor's details and the outside temperature, and the report rebuilt from history is the same as the
 live "Generate report & chart" (chart with the red line, section 2b, summary)."""
 import base64
+import re
 import io
 import json
 import math
@@ -168,7 +169,11 @@ def test_history_report_is_the_same_as_the_live_report(db):
     # the Markdown: identical apart from the "Rebuilt from history run" line
     md = "\n".join(l for l in rep["markdown"].splitlines() if not l.startswith("*Rebuilt from history run"))
     assert "## 2b. Outside temperature" in live["markdown"]
-    assert md.replace("\n\n\n", "\n\n") == live["markdown"].replace("\n\n\n", "\n\n")
+    # the "*Generated <date time> by ...*" stamp can differ by a minute on a slow PC
+    def same(t):
+        t = re.sub(r"\*Generated [^*]*? by ", "*Generated <time> by ", t)
+        return t.replace("\n\n\n", "\n\n")
+    assert same(md) == same(live["markdown"])
     # the chart: the same picture (red line, gap shading and note included)
     lp, hp = _png_pixels(base64.b64decode(live["chart_png_base64"])), _png_pixels(rep["chart_png"])
     assert lp.shape == hp.shape and np.abs(lp - hp).max() <= 2

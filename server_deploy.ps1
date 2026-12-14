@@ -11,8 +11,11 @@
 #   3. backs up the running app to C:\apps\backups (code + config.local.ini, not .venv / uploads)
 #   4. runs deploy_windows_server.ps1 (unpack, packages, task, IIS proxy; keeps config.local.ini)
 #   5. makes sure IIS runs and the site forwards to the app (web.config)
-#   6. checks: build number, app on 127.0.0.1:5300, website https://<domain>, history database
-#   7. on a failed check offers to roll back to the backup
+#   6. upgrades the history database when this build needs new tables / views
+#      (app.services.db_upgrade: 1.3 summary reports, 1.4 cost results - adds objects only,
+#      safe to run again; then fills the cost rows of older runs). Skip with -NoDbUpgrade.
+#   7. checks: build number, app on 127.0.0.1:5300, website https://<domain>, history database
+#   8. on a failed check offers to roll back to the backup
 #   Everything is logged to deploy_log.txt in the deploy_<date-time> folder.
 #
 # Other uses (Administrator window):
@@ -32,7 +35,8 @@ param(
     [int]$KeepBackups = 5,
     [switch]$Rollback,
     [switch]$Check,
-    [switch]$NoBackup
+    [switch]$NoBackup,
+    [switch]$NoDbUpgrade
 )
 
 $ErrorActionPreference = "Continue"
@@ -66,6 +70,7 @@ if (-not $admin) {
     Write-Host "Opening an Administrator window for the deploy - answer Yes when Windows asks." -ForegroundColor Yellow
     $argsList = "-NoExit -ExecutionPolicy Bypass -File `"$self`" -Folder `"$Folder`" -Domain `"$Domain`" -AppDir `"$AppDir`""
     if ($NoBackup) { $argsList += " -NoBackup" }
+    if ($NoDbUpgrade) { $argsList += " -NoDbUpgrade" }
     Start-Process powershell.exe -Verb RunAs -ArgumentList $argsList
     exit 0
 }
@@ -153,7 +158,7 @@ try:
         print('OFF history is switched off on this server'); raise SystemExit
     cn = connect(s); cur = cn.cursor()
     n = cur.execute("SELECT COUNT(*) FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id WHERE s.name IN ('ta','stg')").fetchone()[0]
-    print(('OK' if n >= 12 else 'BAD'), 'history database', s.server, s.database, '-', n, 'of 12 tables')
+    print(('OK' if n >= 14 else 'BAD'), 'history database', s.server, s.database, '-', n, 'of 14 tables')
 except SystemExit:
     pass
 except Exception as e:
@@ -242,7 +247,36 @@ try {
 Pop-Location
 if ($deployCode) { Bad "deploy_windows_server.ps1 stopped (exit $deployCode) - see above" }
 
-# ---------------------------------------------------------------- 4. IIS + checks
+# ---------------------------------------------------------------- 4. history database upgrade
+$dbNote = ""
+if ($NoDbUpgrade) {
+    Step "4. History database upgrade - skipped (-NoDbUpgrade)"
+} elseif (-not $deployCode) {
+    Step "4. History database upgrade (new tables / views this build needs)"
+    $py = Join-Path $AppDir ".venv\Scripts\python.exe"
+    if (-not (Test-Path $py)) { Bad "no $py - database not checked" }
+    else {
+        Push-Location $AppDir
+        $global:LASTEXITCODE = 0
+        $dbOut = & $py -m app.services.db_upgrade --backfill 2>&1
+        $dbCode = $LASTEXITCODE
+        Pop-Location
+        foreach ($l in $dbOut) {
+            $t = "$l"
+            if ($t -like "BAD*") { Bad $t.Substring(5) }
+            elseif ($t -like "OK*" -or $t -like "RUN*" -or $t -like "SKIP*") { Ok $t.Substring(5) }
+            elseif ($t -like "OFF*") { Info $t.Substring(5) }
+            elseif ($t.Trim()) { Info $t.Trim() }
+        }
+        if ($dbCode -eq 2) { Info "history is switched off on this server - nothing changed in the database" }
+        elseif ($dbCode -ne 0) {
+            $dbNote = "The history database was not fully upgraded (see step 4). The app runs without it; in SSMS as an administrator run $AppDir\database\reports\05_cost_results_v1_4.sql (and 04_summary_reports_v1_3.sql if ta.SummaryReport is missing)."
+            Bad "database upgrade did not finish (checked as $env:USERNAME)"
+        }
+    }
+}
+
+# ---------------------------------------------------------------- 5. IIS + checks
 Ensure-IIS
 $checks = Test-All $newBuild
 $passed = $checks -and -not $deployCode
@@ -251,6 +285,7 @@ if ($passed) {
     Write-Host ""
     Write-Host "DEPLOYED build $newBuild - all checks passed." -ForegroundColor Green
     Write-Host "Open https://$Domain in a private window and press Ctrl+F5; the badge shows Build $newBuild."
+    if ($dbNote) { Write-Host $dbNote -ForegroundColor Yellow }
 } else {
     Write-Host ""
     Write-Host "Some checks FAILED (see above). Log: $(Join-Path $logFolder 'deploy_log.txt')" -ForegroundColor Red
