@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Titanium Analytics | Extreme &amp; Change Analytics for building sensors (TS &amp; WL)</title>
+  <meta name="description" content="Interactive demonstration of Titanium Analytics: extreme values and changes in temperature series (TS), water leak analytics (WL), cost and savings, history and management reports. Illustrative data.">
+  <link rel="icon" href="./mark.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="bgfx" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#overview" data-go="overview" aria-label="Titanium Analytics home">
+      <span id="markTop"></span>
+      <span><b>Titanium <span>Analytics</span></b><small>Extreme &amp; Change Analytics Lab · TS &amp; WL</small></span>
+    </a>
+    <div class="grow"></div>
+    <span class="pill" title="A fictional building and customer. No real data is shown."><i></i>Illustrative data</span>
+    <button class="btn small" id="guideBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H4zM20 5h-6a3 3 0 0 0-3 3"/></svg>Demo guide</button>
+  </div>
+  <div class="wrap">
+    <nav class="tabs" role="tablist" aria-label="Demo sections">
+      <button role="tab" data-tab="overview" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9H3z"/></svg>Who we are</button>
+      <button role="tab" data-tab="ts" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-5 4 3 7-8"/></svg>TS Analytics</button>
+      <button role="tab" data-tab="wl" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg>WL Analytics</button>
+      <button role="tab" data-tab="cost" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Cost &amp; savings</button>
+      <button role="tab" data-tab="history" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>History &amp; Power BI</button>
+      <button role="tab" data-tab="summary" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8"/></svg>TS &amp; WL Summary</button>
+      <button role="tab" data-tab="sample" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg>Sample report</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ============================================================ OVERVIEW -->
+  <section class="view on" id="overview" role="tabpanel">
+    <div class="intro">
+      <div>
+        <h1><span class="grad-text">Titanium Analytics</span> — Extreme &amp; Change Analytics for building sensor data</h1>
+        <p>Titanium Analytics turns the readings of a building's sensors into findings, costs and savings that people can act on. We help property owners, facility managers and service partners find abnormal temperatures, real changes and repeat water leaks, and see what they cost.</p>
+        <div class="tags">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg>Temperature series (TS) and water leaks (WL)</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg>Runs on your own server, data stays with you</span>
+        </div>
+      </div>
+      <div>
+        <p style="margin-top:4px">We combine <b>extreme value detection, change detection, weather adjustment, water leak analytics, cost and savings, and a SQL Server history</b> in one application, with Word and Excel reports for management and a Power BI view of cost by site and month.</p>
+      </div>
+    </div>
+    <div class="hero">
+      <div>
+        <div class="eyebrow">Building sensor analytics</div>
+        <h2>Find the readings that matter.<br><span class="grad-text">Price what they cost.</span></h2>
+        <p>Thousands of readings a day, most of them normal. Titanium Analytics flags the extreme values and real changes, counts every leak alert, and shows what fixing the causes would save in a year.</p>
+        <div class="row">
+          <button class="btn primary" data-go="ts" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-5 4 3 7-8"/></svg>Open TS Analytics</button>
+          <button class="btn" data-go="cost" type="button">See cost &amp; savings</button>
+        </div>
+      </div>
+      <div class="heroart"><div id="heroArt"></div>
+        <div class="chip c1"><i style="background:#d97706">!</i><span>Extreme +9.1 °F<small>AHU-1 · stuck damper</small></span></div>
+        <div class="chip c2"><i style="background:#1b3a63">↗</i><span>Confirmed shift<small>AHU-2 · Aug 19</small></span></div>
+        <div class="chip c3"><i style="background:#15803d">$</i><span id="chipSave">$172,944 a year<small>possible savings</small></span></div></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="features">
+      <div><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-5 4 3 7-8"/><circle cx="19" cy="7" r="2"/></svg></div>
+        <h3>Extreme values &amp; changes</h3><p>Flag readings far from their weather-adjusted baseline, and tell a spike from a new normal.</p><button data-go="ts">Test the detection</button></div>
+      <div><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg></div>
+        <h3>Water leaks by floor</h3><p>Every alert by floor, unit and sensor, with repeat leakers and long wet spells.</p><button data-go="wl">Open the floor map</button></div>
+      <div><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+        <h3>Cost &amp; savings</h3><p>Yearly cost, savings and how each number is calculated, under different counting rules.</p><button data-go="cost">Change the rates</button></div>
+      <div><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6zM14 2v6h6"/></svg></div>
+        <h3>History &amp; reports</h3><p>Saved runs in SQL Server, cost by month for Power BI, and a C-level summary report.</p><button data-go="summary">Read the summary</button></div>
+    </div>
+    <div class="calc">
+      <div>
+        <div class="eyebrow">Illustrative leak alert</div>
+        <h2 style="margin:12px 0 10px">What does one leak alert cost?</h2>
+        <p class="muted" style="margin:0 0 6px">A sensor under a bathroom sink reports water. Someone checks it, and some water runs until it is fixed. Change the assumptions to see the cost of one alert, and of a repeat leaker over a year.</p>
+        <label class="ctl"><span class="row"><span>Response cost per alert</span><output id="c1o"></output></span><input id="c1" type="range" min="0" max="500" step="10" value="250"></label>
+        <label class="ctl"><span class="row"><span>How long the water runs</span><output id="c2o"></output></span><input id="c2" type="range" min="5" max="1440" step="5" value="45"></label>
+        <label class="ctl"><span class="row"><span>Alerts a year from this sensor</span><output id="c3o"></output></span><input id="c3" type="range" min="1" max="70" step="1" value="12"></label>
+        <button class="btn small" type="button" id="cReset">Reset</button>
+      </div>
+      <div class="card">
+        <div class="row space"><b>One alert · 1703-bath</b><b id="cOne" class="big" style="font-size:24px"></b></div>
+        <div class="split" id="cSplit"><i style="background:#2f6fed"></i><i style="background:#93b4f5"></i></div>
+        <div class="line-items">
+          <div style="--c:#2f6fed"><span>Response (check, cleanup, repair visit)</span><b id="cResp"></b></div>
+          <div style="--c:#93b4f5"><span id="cWaterL">Water</span><b id="cWater"></b></div>
+          <div class="tot"><span style="--c:transparent">A year for this sensor</span><b id="cYear"></b></div>
+        </div>
+        <div class="callout" id="cMsg"></div>
+        <p class="note">Assumptions: 0.5 gal/min while wet, $15.00 per 1,000 gal, as the app's defaults. Repairing a repeat leaker avoids about 80% of its yearly cost.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ TS -->
+  <section class="view" id="ts" role="tabpanel">
+    <div class="head"><div><div class="eyebrow">TS Analytics · Harbor Point Tower</div><h2 style="margin-top:8px">Which temperature readings are extreme, and which changes are real?</h2>
+      <p>Each reading is compared with its baseline (the median of the previous week), adjusted for the outside temperature. Readings far from it are Extreme; extremes that last are Persistent; a level that moves and stays is a Confirmed shift.</p></div></div>
+    <div class="grid g-side">
+      <div class="card">
+        <label class="ctl">Sensor<select id="tsSensor"></select></label>
+        <label class="ctl">Period<select id="tsPeriod"><option value="year">Full year 2025</option><option value="q1">Jan – Mar</option><option value="q2">Apr – Jun</option><option value="q3" selected>Jul – Sep</option><option value="q4">Oct – Dec</option></select></label>
+        <label class="ctl"><span class="row"><span>Extreme when |z| is at least</span><output id="tsThrO"></output></span><input id="tsThr" type="range" min="2.5" max="6" step="0.1" value="3.5"></label>
+        <label class="ctl"><span class="row"><span>Persistent after (hours in a row)</span><output id="tsRunO"></output></span><input id="tsRun" type="range" min="1" max="8" step="1" value="3"></label>
+        <label class="toggle"><input type="checkbox" id="tsAdj" checked>Adjust for outside temperature</label>
+        <label class="toggle"><input type="checkbox" id="tsOut">Show outside temperature</label>
+        <p class="note">The real app reads your exported CSV or Excel files, or live data, with the same settings and saves each run to the history.</p>
+      </div>
+      <div>
+        <div class="kpis" id="tsKpis"></div>
+        <div class="card"><div class="row space"><b id="tsTitle"></b><span class="badge b-grey" id="tsSub"></span></div>
+          <div class="chart" id="tsChartBox"><canvas id="tsChart" height="320"></canvas><div class="tip" id="tsTip"></div></div>
+          <div class="legend"><span><i style="background:#2f6fed"></i>Reading</span><span><i style="background:#9aaec8"></i>Baseline</span><span><i style="background:#d9861c"></i>Extreme</span><span><i style="background:#c9372c"></i>Persistent</span><span><i style="background:#0f766e"></i>Confirmed shift</span><span id="tsOutLeg" hidden><i style="background:#b9d3c4"></i>Outside temperature</span></div>
+        </div>
+        <div class="grid g2" style="margin-top:18px">
+          <div class="card"><h3>Findings</h3><div id="tsFind"></div></div>
+          <div class="card"><h3>All six sensors this year</h3><table class="t" id="tsAll"></table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ WL -->
+  <section class="view" id="wl" role="tabpanel">
+    <div class="head"><div><div class="eyebrow">WL Analytics · Harbor Point Tower</div><h2 style="margin-top:8px">Where do the leak alerts come from?</h2>
+      <p>The leak export lists each alert with its start, end and sensors. The app turns it into readings per sensor and day: alerts, leak minutes, the longest leak and open leaks. Select a unit to see its sensors.</p></div>
+      <div class="seg" id="wlMetric" role="group" aria-label="Color by"><button aria-pressed="true" data-m="incidents">Alerts</button><button aria-pressed="false" data-m="hours">Leak hours</button><button aria-pressed="false" data-m="cost">Cost a year</button></div></div>
+    <div class="kpis" id="wlKpis"></div>
+    <div class="grid g-main">
+      <div class="card"><div class="row space"><h3>Floor map · units 01–06</h3><span class="muted" style="font-size:13px" id="wlScaleL"></span></div>
+        <div class="floors" id="wlFloors" style="margin-top:12px"></div>
+        <div class="scale" id="wlScale"></div></div>
+      <div class="grid" style="align-content:start">
+        <div class="card" id="wlUnit"></div>
+        <div class="card"><h3>Alert lengths</h3><div class="chart"><canvas id="wlHist" height="170"></canvas></div><p class="note" id="wlHistNote"></p></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:18px"><div class="row space"><h3>Repeat leakers (3 alerts or more), by cost a year</h3><span class="muted" style="font-size:13px" id="wlRepN"></span></div><table class="t" id="wlRep"></table></div>
+  </section>
+
+  <!-- ============================================================ COST -->
+  <section class="view" id="cost" role="tabpanel">
+    <div class="head"><div><div class="eyebrow">Cost &amp; savings · 2025</div><h2 style="margin-top:8px">What it costs a year, and what fixing the causes saves.</h2>
+      <p>The same rates and formulas as the app's Cost and savings panel. Change a rate and every number below, including the counting rules, is calculated again.</p></div></div>
+    <div class="grid g-side">
+      <div class="card">
+        <h3>Water leak rates</h3>
+        <label class="ctl"><span class="row"><span>Cost per leak alert</span><output id="r1o"></output></span><input id="r1" type="range" min="0" max="500" step="10" value="250"></label>
+        <label class="ctl"><span class="row"><span>Water lost while wet</span><output id="r2o"></output></span><input id="r2" type="range" min="0.1" max="3" step="0.1" value="0.5"></label>
+        <label class="ctl"><span class="row"><span>Water price per 1,000 gal</span><output id="r3o"></output></span><input id="r3" type="range" min="2" max="40" step="0.5" value="15"></label>
+        <label class="ctl"><span class="row"><span>Repeat leaker from</span><output id="r4o"></output></span><input id="r4" type="range" min="2" max="10" step="1" value="3"></label>
+        <label class="ctl"><span class="row"><span>Share avoided by repairs</span><output id="r5o"></output></span><input id="r5" type="range" min="0.1" max="1" step="0.05" value="0.8"></label>
+        <h3 style="margin-top:20px">Temperature rates</h3>
+        <label class="ctl"><span class="row"><span>Equipment power</span><output id="r6o"></output></span><input id="r6" type="range" min="1" max="100" step="1" value="10"></label>
+        <label class="ctl"><span class="row"><span>Share of power wasted</span><output id="r7o"></output></span><input id="r7" type="range" min="0.05" max="0.8" step="0.05" value="0.25"></label>
+        <label class="ctl"><span class="row"><span>Energy price</span><output id="r8o"></output></span><input id="r8" type="range" min="0.05" max="0.4" step="0.01" value="0.15"></label>
+        <button class="btn small" type="button" id="rReset">Reset to the app's defaults</button>
+      </div>
+      <div>
+        <div class="kpis" id="costKpis" style="grid-template-columns:repeat(4,1fr)"></div>
+        <div class="grid g2">
+          <div class="card"><h3>How the yearly cost is calculated · WL</h3><ol class="steps" id="basisWl"></ol></div>
+          <div class="card"><h3>How the yearly cost is calculated · TS</h3><ol class="steps" id="basisTs"></ol></div>
+        </div>
+        <div class="card" style="margin-top:18px"><h3>How the yearly cost changes with different counting rules</h3>
+          <table class="t rules" id="rulesT" style="margin-top:8px"></table>
+          <p class="note">The demo keeps the full alert list, so these rows are exact. The app works from daily readings and marks the length-based rows as estimates. The rows change how alerts are counted, not the rates.</p></div>
+        <div class="card" style="margin-top:18px"><h3>Recommendations, ranked by savings</h3><table class="t" id="recT" style="margin-top:8px"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ HISTORY -->
+  <section class="view" id="history" role="tabpanel">
+    <div class="head"><div><div class="eyebrow">TS History · WL History · SQL Server</div><h2 style="margin-top:8px">Every run is saved. Cost by month is ready for Power BI.</h2>
+      <p>Save to history stores the source file byte for byte, the run's settings, every result and the run's cost per month (ta.CostResult). Reports can be rebuilt from any saved run.</p></div></div>
+    <div class="grid g-main">
+      <div class="card"><h3>Saved runs · Harbor Point Tower</h3><table class="t" id="runsT" style="margin-top:8px"></table></div>
+      <div class="card"><h3>Cost by month · WL and TS</h3><div class="chart"><canvas id="monthChart" height="250"></canvas></div>
+        <div class="legend"><span><i style="background:#2f6fed"></i>Leak alerts</span><span><i style="background:#93b4f5"></i>Water</span><span><i style="background:#0f766e"></i>TS energy</span></div></div>
+    </div>
+    <div class="card" style="margin-top:18px"><div class="row space"><h3>Power BI · ta.vw_CostBySiteMonth</h3><span class="badge b-info">SQL view</span></div>
+      <table class="t" id="pbiT" style="margin-top:8px"></table>
+      <p class="note">One row per customer, site, kind and month. Saving the same data twice does not count twice: the view keeps the newest run per sensor and month.</p></div>
+  </section>
+
+  <!-- ============================================================ SUMMARY -->
+  <section class="view" id="summary" role="tabpanel">
+    <div class="head noprint"><div><div class="eyebrow">Analytics TS &amp; WL Summary</div><h2 style="margin-top:8px">A one-click report for management.</h2>
+      <p>The Summary tab combines the TS and WL analyses (current, uploaded or saved runs) into a C-level Word and Excel report, and saves it to the history for later retrieval.</p></div>
+      <div class="row"><button class="btn" id="saveRep" type="button">Save to history</button><button class="btn primary" id="printRep" type="button">Print or save as PDF</button></div></div>
+    <article class="paper" id="paper"></article>
+  </section>
+  <!-- ============================================================ SAMPLE REPORT -->
+  <section class="view" id="sample" role="tabpanel">
+    <div class="sample-bar noprint"><div><b style="font-size:18px">Sample report from the app · Analytics TS &amp; WL Summary</b>
+      <p>A real report produced by the Analytics TS &amp; WL Summary tab: La-Z-Boy Jensen Beach and Pickerington, 2024-03-14 to 2026-10-08. This is what management receives, as Word and Excel.</p></div>
+      <div class="row"><a class="btn light" id="dlWord" href="./sample/Analytics_TS_WL_Summary_La-Z-Boy_sample.docx" download="Analytics_TS_WL_Summary_La-Z-Boy_sample.docx">Download the Word file</a><button class="btn" id="printSample" type="button">Print or save as PDF</button></div></div>
+    <article class="paper" id="report"><!--SAMPLE--></article>
+  </section>
+</main>
+
+<footer><div class="wrap row space"><span>Titanium Analytics · Extreme &amp; Change Analytics Lab TS &amp; WL · Interactive demonstration</span>
+  <span>Illustrative data: Harbor Point Tower and Northwind Properties are fictional; the Sample report is a real report from the app. Nothing is sent anywhere.</span></div></footer>
+
+<dialog id="guide"><div class="dh"><h3>Demo guide</h3><button class="btn small" id="guideClose" type="button">Close</button></div><div class="db">
+  <ol>
+    <li><b>Titanium Analytics &amp; Who we are</b>: what the app does. Try the leak alert calculator: change the response cost, the time the water runs and the alerts a year.</li>
+    <li><b>TS Analytics</b>: pick a sensor and a period. Move the z threshold and the persistence hours and watch the flags change. AHU-2 and CHW supply have a real setpoint shift in August.</li>
+    <li><b>WL Analytics</b>: color the floor map by alerts, leak hours or cost. Select a unit to see its sensors; the table lists the repeat leakers.</li>
+    <li><b>Cost &amp; savings</b>: change the rates. The calculation steps, the counting rules table and the recommendations update at once.</li>
+    <li><b>History &amp; Power BI</b>: the saved runs of the year and the monthly cost that Power BI reads from ta.vw_CostBySiteMonth.</li>
+    <li><b>Analytics TS &amp; WL Summary</b>: the management report built from the same numbers. Print it or save it as a PDF.</li>
+    <li><b>Sample report</b>: a real Analytics TS &amp; WL Summary produced by the app, with the Word file to download.</li>
+  </ol>
+  <p class="muted">The data is generated from a fixed seed: a fictional 20-floor building with 286 leak sensors and six temperature sensors, one year of readings. The rates are the app's defaults. Nothing is uploaded or sent.</p>
+</div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="./model.js"></script>
+<script src="./illus.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
