@@ -163,6 +163,73 @@ def rates_rows(res: dict) -> list:
     return [(lab, r.get(k), unit) for k, lab, unit in RATE_LABELS.get(res.get("kind") or "ts", []) if k in r]
 
 
+BASIS_TITLE = "How the yearly cost is calculated"
+RULES_TITLE = "How the yearly cost changes with different counting rules"
+
+
+def basis_lines(res: dict) -> list[str]:
+    """The calculation of the totals, step by step, with this report's numbers."""
+    b = (res or {}).get("basis") or {}
+    if not b:
+        return []
+    days, f = float(b.get("days") or 0), b.get("year_factor")
+    if f:
+        out = [f"Period: {b.get('period_start')} to {b.get('period_end')}, {days:,.0f} days. Yearly figures = "
+               f"figures for the period x 365 / {days:,.0f} = x {float(f):,.3f}."]
+        yearly = f"a year: {_usd(b.get('total'))} x {float(f):,.3f} = {_usd(b.get('per_year'))}."
+    else:
+        out = [f"Period: {b.get('period_start')} to {b.get('period_end')}, {int(b.get('runs') or 0)} saved runs. Yearly "
+               "figures = each run's figures x 365 / its own days, added."]
+        yearly = f"a year: {_usd(b.get('per_year'))}."
+    if res.get("kind") == "wl":
+        out += [
+            f"Alerts: {_n(b.get('alerts'))} (each sensor in each alert) x {_usd(b.get('incident_cost'))} per alert = "
+            f"{_usd(b.get('alert_cost'))}.",
+            f"Water: {_n(b.get('leak_minutes'))} leak minutes x {float(b.get('leak_flow_gpm') or 0):g} gal/min = "
+            f"{_n(b.get('gallons'))} gal x ${float(b.get('water_price_per_kgal') or 0):,.2f} per 1,000 gal = "
+            f"{_usd(b.get('water_cost'))}.",
+            f"Cost: {_usd(b.get('alert_cost'))} + {_usd(b.get('water_cost'))} = {_usd(b.get('total'))} in the period; " + yearly,
+            f"Savings: the {_n(b.get('repeat_sensors'))} repeat leakers ({int(b.get('repeat_incidents') or 0)} alerts or "
+            f"more) cost {_usd(b.get('repeat_per_year'))} a year; {float(b.get('avoided_share') or 0):.0%} of it avoided "
+            f"by repairing them = {_usd(b.get('savings_per_year'))} a year.",
+        ]
+    else:
+        out += [
+            f"Abnormal time: {_n(b.get('abnormal_hours'))} of {_n(b.get('hours'))} hours analyzed were Extreme, "
+            "Persistent or Confirmed shift.",
+            f"Wasted energy: {_n(b.get('abnormal_hours'))} h x {float(b.get('equipment_kw') or 0):g} kW x "
+            f"{float(b.get('waste_share') or 0):.0%} wasted = {_n(b.get('kwh'))} kWh.",
+            f"Cost: {_n(b.get('kwh'))} kWh x ${float(b.get('energy_price_kwh') or 0):,.2f} per kWh = "
+            f"{_usd(b.get('total'))} in the period; " + yearly,
+            f"Savings: {float(b.get('avoided_share') or 0):.0%} of the yearly cost avoided by fixing the causes = "
+            f"{_usd(b.get('savings_per_year'))} a year.",
+        ]
+    return out
+
+
+def rules_table(res: dict, numbers: bool = False) -> tuple[list, list, str]:
+    """(header, rows, note) of the counting rules (water leak only); no rows for time series."""
+    rules = (res or {}).get("rules") or {}
+    rows_in = rules.get("rows") or []
+    if not rows_in:
+        return [], [], ""
+    now = float(rows_in[0].get("per_year") or 0)
+    head = ["Counting rule", "Alerts charged", "Alert cost", "Water cost", "Cost a year", "Change from now"]
+    rows = []
+    for r in rows_in:
+        py = float(r.get("per_year") or 0)
+        ch = py - now
+        rule = r["rule"] + (" (estimate)" if r.get("estimate") else "")
+        if numbers:
+            rows.append((rule, int(r.get("alerts") or 0), round(float(r.get("alert_cost") or 0), 2),
+                         round(float(r.get("water_cost") or 0), 2), round(py, 2), round(ch, 2)))
+        else:
+            rows.append((rule, _n(r.get("alerts")), _usd(r.get("alert_cost")), _usd(r.get("water_cost")), _usd(py),
+                         "-" if r.get("key") == "now" else f"{'-' if ch < 0 else '+'}{_usd(abs(ch))} "
+                                                            f"({ch / now:+.0%})" if now else "-"))
+    return head, rows, rules.get("note", "")
+
+
 # =============================================================== Word
 def _trim_end(doc) -> None:
     """Drop the empty paragraphs at the end of the body (a page break, picture or field is kept)."""
@@ -244,6 +311,19 @@ def add_to_docx(blob: bytes, res: dict | None) -> bytes:
         if rr:
             _h(doc, "Cost rates used", 2)
             _table(doc, ["Assumption", "Value", "Unit"], rr, [4.0, 0.9, 1.4], align_right=(1,))
+        lines = basis_lines(res)
+        if lines:
+            _h(doc, BASIS_TITLE, 2)
+            for ln in lines:
+                try:
+                    doc.add_paragraph(ln, style="List Bullet")
+                except KeyError:                # a report template without the bullet style
+                    _p(doc, "- " + ln, 10)
+        head, rows, note = rules_table(res)
+        if rows:
+            _h(doc, RULES_TITLE, 2)
+            _table(doc, head, rows, [2.45, 0.75, 0.85, 0.75, 0.85, 1.2], align_right=(1, 2, 3, 4, 5))
+            _p(doc, note, 9, MUTED, italic=True)
     _p(doc, NOTE, 9, MUTED, italic=True)
     if closing is not None:
         from docx.oxml.ns import qn
@@ -312,6 +392,24 @@ def add_sheet(wb, res: dict | None, index: int | None = 1):
         rr = rates_rows(res)
         if rr:
             table(["Assumption", "Value", "Unit"], rr)
+        lines = basis_lines(res)
+        if lines:
+            ws.cell(r, 1, BASIS_TITLE).font = Font(bold=True, color="1F3B57")
+            for ln in lines:
+                r += 1
+                ws.cell(r, 1, ln).alignment = wrap
+                ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=6)
+                ws.row_dimensions[r].height = 30
+            r += 2
+        head, rows, note = rules_table(res, numbers=True)
+        if rows:
+            ws.cell(r, 1, RULES_TITLE).font = Font(bold=True, color="1F3B57")
+            r += 1
+            table(head, rows)
+            ws.cell(r - 1, 1, note).alignment = wrap
+            ws.merge_cells(start_row=r - 1, start_column=1, end_row=r - 1, end_column=6)
+            ws.row_dimensions[r - 1].height = 42
+            r += 1
     ws.cell(r, 1, NOTE).alignment = wrap
     ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=6)
     ws.row_dimensions[r].height = 42

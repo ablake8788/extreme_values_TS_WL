@@ -87,7 +87,7 @@ def _shade(cell, hex_color):
     tcPr.append(shd)
 
 
-def _table(doc, header, rows, rating_col=None):
+def _table(doc, header, rows, rating_col=None, widths=None):
     if not rows:
         doc.add_paragraph("No figures for this section.").runs[0].italic = True
         return
@@ -111,6 +111,14 @@ def _table(doc, header, rows, rating_col=None):
             elif rating_col is not None and j == rating_col and str(row[j]) in RATING_COLORS:
                 _shade(c, RATING_COLORS[str(row[j])])
                 r.bold = True
+    if widths:                                         # inches per column (Word reads the cell widths)
+        from docx.shared import Inches
+        t.autofit = False
+        for j, w in enumerate(widths[:ncol]):
+            t.columns[j].width = Inches(w)
+        for i in range(len(rows) + 1):
+            for j, w in enumerate(widths[:ncol]):
+                cells[i * ncol + j].width = Inches(w)
 
 
 def _bullets(doc, items):
@@ -316,6 +324,18 @@ def build_docx(s: dict) -> bytes:
     doc.add_paragraph()
     _table(doc, *tb["benchmarks"])
     _bullets(doc, s["cost_notes"])
+    for cb in s.get("cost_basis") or []:             # how the yearly cost is calculated + counting rules
+        p = doc.add_paragraph()
+        p.add_run(f"How the yearly cost is calculated - {cb['case']}").bold = True
+        _bullets(doc, cb["lines"])
+        if cb["rules"]:
+            p = doc.add_paragraph()
+            p.add_run(f"How the yearly cost changes with different counting rules - {cb['case']}").bold = True
+            _table(doc, cb["rules_head"], cb["rules"], widths=[2.6, 0.75, 0.85, 0.8, 0.85, 1.15])
+            p = doc.add_paragraph()
+            r = p.add_run(cb["rules_note"])
+            r.italic = True
+            r.font.size = Pt(9)
     for h in s.get("cost_history") or []:            # the site's cost history from the saved runs
         p = doc.add_paragraph()
         p.add_run(f"Cost history for {h['site']} ({h['kind'].upper()}, saved runs)").bold = True
@@ -402,6 +422,19 @@ def build_xlsx(s: dict) -> bytes:
           *tb["costs"], widths=[30, 8, 26, 40, 16, 16, 16])
     sheet(wb.create_sheet("Cost benchmarks"), ["Cost defaults against published figures"], *tb["benchmarks"],
           widths=[26, 22, 60, 50])
+    for cb in s.get("cost_basis") or []:
+        name = f"Cost basis {cb['kind'].upper()}"
+        n = 2
+        while name in wb.sheetnames:
+            name = f"Cost basis {cb['kind'].upper()} {n}"
+            n += 1
+        head = cb["rules_head"]
+        sheet(wb.create_sheet(name[:31]), [f"How the yearly cost is calculated - {cb['case']}"] + list(cb["lines"])
+              + ([f"How the yearly cost changes with different counting rules - {cb['case']}"] if cb["rules"] else []),
+              head, cb["rules_numbers"], widths=[70, 14, 14, 14, 14, 16])
+        if cb["rules_note"]:
+            ws = wb[name[:31]]
+            ws.cell(ws.max_row + 2, 1, cb["rules_note"])
     for h in s.get("cost_history") or []:
         sheet(wb.create_sheet(f"Cost history {h['kind'].upper()}"[:31]),
               [f"Cost history for {h['site']} ({h['kind'].upper()}, saved runs, ta.CostResult)"], *history_rows(h),

@@ -274,6 +274,17 @@ def build_docx(res: dict, location: str = "") -> bytes:
     ])
     for line in method:
         doc.add_paragraph(line, style="List Bullet")
+    from app.services import cost_section as csec       # the same calculation, with this report's numbers
+    lines = csec.basis_lines(res)
+    if lines:
+        _h(doc, csec.BASIS_TITLE, 2)
+        for line in lines:
+            doc.add_paragraph(line, style="List Bullet")
+    head, rows, note = csec.rules_table(res)
+    if rows:
+        _h(doc, csec.RULES_TITLE, 2)
+        _table(doc, head, rows, [2.45, 0.75, 0.85, 0.75, 0.85, 1.2], align_right=(1, 2, 3, 4, 5))
+        _p(doc, note, 9, MUTED, italic=True)
 
     buf = io.BytesIO()
     doc.save(buf)
@@ -370,6 +381,20 @@ def build_xlsx(res: dict, location: str = "") -> bytes:
               [10, 10, 14, 9, 10, 12], [None, n0, n0, pct, n0, usd])
     sheet(wb.create_sheet("Assumptions"), ["Assumption", "Value", "Unit"],
           [(lab, res["rates"][k], unit) for k, lab, unit in RATE_LABELS[res["kind"]]], [62, 10, 18], [None, None, None])
+    from app.services import cost_section as csec
+    lines = csec.basis_lines(res)
+    if lines:
+        ws = wb["Assumptions"]
+        ws.append([])
+        ws.append([csec.BASIS_TITLE])
+        ws.cell(ws.max_row, 1).font = Font(bold=True)
+        for line in lines:
+            ws.append([line])
+            ws.cell(ws.max_row, 1).alignment = Alignment(wrap_text=True, vertical="top")
+    head, rows, note = csec.rules_table(res, numbers=True)
+    if rows:
+        sheet(wb.create_sheet("Counting rules"), head, rows + [(note,)], [70, 14, 14, 14, 14, 14],
+              [None, n0, usd, usd, usd, usd])
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

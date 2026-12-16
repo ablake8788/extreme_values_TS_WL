@@ -388,7 +388,8 @@ def _cost_short(c) -> dict:
     keep = ("total", "per_year", "savings_per_year", "incidents", "leak_minutes", "gallons", "abnormal_hours",
             "kwh", "sensors", "repeat_sensors")
     return {"kind": c.get("kind"), "period_start": c.get("period_start"), "period_end": c.get("period_end"),
-            "days": c.get("days"), **{k: t.get(k) for k in keep if k in t}}
+            "days": c.get("days"), "basis": c.get("basis"), "rules": c.get("rules"),
+            **{k: t.get(k) for k in keep if k in t}}
 
 
 def measure_runs(run_ids: list, start=None, end=None) -> list[dict]:
@@ -501,6 +502,8 @@ def _sum_costs(costs: list, kind: str) -> dict:
     starts = [c.get("period_start") for c in costs if c.get("period_start")]
     ends = [c.get("period_end") for c in costs if c.get("period_end")]
     return {"kind": kind, "period_start": min(starts) if starts else None, "period_end": max(ends) if ends else None,
+            "basis": cs.combine_basis([c.get("basis") for c in costs]),
+            "rules": cs.combine_rules([c.get("rules") for c in costs]),
             **{k: round(v, 2) for k, v in tot.items() if v}}
 
 
@@ -713,6 +716,16 @@ def build_summary(sources: list, *, start=None, end=None, description: str = "",
                               f"of 24 hours or more (longest {w.get('longest_min', 0) / 1440:,.1f} days). The model assumes water "
                               "flows for the whole time a sensor is wet, so a sensor left wet can inflate the gallons; cap the "
                               "minutes per incident or check those sensors.")
+    cost_basis = []                         # how each source's yearly cost is calculated, and the counting rules
+    from app.services import cost_section as csec
+    for s in sources:
+        c = s.get("cost") or {}
+        if c and not c.get("error") and c.get("basis"):
+            res = {"kind": s["kind"], "basis": c["basis"], "rules": c.get("rules")}
+            head, rows, note = csec.rules_table(res)
+            _, nrows, _ = csec.rules_table(res, numbers=True)
+            cost_basis.append({"case": s["label"], "kind": s["kind"], "lines": csec.basis_lines(res),
+                               "rules_head": head, "rules": rows, "rules_numbers": nrows, "rules_note": note})
     cost_history = []                       # the site's cost history from the saved runs (ta.CostResult)
     try:
         from app.services.cost_results import site_history
@@ -890,7 +903,7 @@ def build_summary(sources: list, *, start=None, end=None, description: str = "",
         "speed_rows": speed_rows, "page_rows": page_rows, "scale_rows": scale_rows, "peak_memory_mb": peak,
         "accuracy": {"ok": rc_ok, "total": rc_tot, "series": rc_series}, "detection_rows": det_rows,
         "detection_notes": det_notes, "cost_rows": cost_rows, "cost_notes": cost_notes, "cost_benchmarks": bench,
-        "cost_history": cost_history,
+        "cost_history": cost_history, "cost_basis": cost_basis,
         "rates": dict(rd), "security": checks, "recommendations": recommendations, "limits": LIMITS,
         "references": [{"title": a, "url": b, "source": c} for a, b, c in REFERENCES], "sections": sections,
         "ratings": {x["area"]: x["rating"] for x in score},

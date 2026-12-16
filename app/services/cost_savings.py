@@ -181,8 +181,18 @@ def water_leak_costs(df: pd.DataFrame, rates: CostRates) -> dict:
         })
     recs = _rank(recs)
     total = float(d["total"].sum())
+    basis = {"period_start": start, "period_end": end, "days": round(days, 1), "year_factor": round(year, 4),
+             "alerts": int(d["Leak incidents"].sum()), "incident_cost": rates.incident_cost,
+             "alert_cost": _money(d["incident_cost"].sum()), "leak_minutes": round(float(d["Leak minutes"].sum()), 1),
+             "leak_flow_gpm": rates.leak_flow_gpm, "gallons": round(float(d["gallons"].sum()), 1),
+             "water_price_per_kgal": rates.water_price_per_kgal, "water_cost": _money(d["water_cost"].sum()),
+             "total": _money(total), "per_year": _money(total * year),
+             "repeat_incidents": rates.repeat_incidents, "repeat_sensors": int(len(repeat)),
+             "repeat_per_year": _money(repeat["per_year"].sum()), "avoided_share": rates.wl_avoided_share,
+             "savings_per_year": _money(savings_year)}
     return {
         "kind": "wl", "period_start": start, "period_end": end, "days": round(days, 1),
+        "basis": basis, "rules": wl_rules(d, rates, year),
         "rates": asdict(rates),
         "totals": {"leak_minutes": float(d["Leak minutes"].sum()), "leak_hours": float(d["Leak minutes"].sum() / 60),
                    "incidents": int(d["Leak incidents"].sum()), "gallons": float(d["gallons"].sum()),
@@ -193,6 +203,115 @@ def water_leak_costs(df: pd.DataFrame, rates: CostRates) -> dict:
         "by_sensor": _records(sensors.head(50)), "by_group": _records(groups),
         "by_month": _records(months), "recommendations": recs,
     }
+
+
+# ================================================== WL: how the yearly cost changes with the counting rules
+RULE_MIN_LENGTHS = (15, 60)          # minutes: alerts shorter than this are not charged
+RULE_WATER_CAP_MIN = 1440.0          # water counted for at most 24 hours per alert
+RULE_ALT_ALERT_COST = 50.0           # a lower cost per alert, for comparison
+
+
+def _alerts(d: pd.DataFrame, min_len: float | None = None) -> float:
+    """Alerts charged once per alert, estimated from the readings: sensors of one group whose alert starts in
+    the same time step and lasts exactly as long are one alert (a group alert lists several sensors). Only the
+    longest alert of a step is known, so with min_len the other alerts of a busy step are counted with the share
+    of long alerts the sensor has on its quiet steps (an estimate, a little high rather than low)."""
+    r = d[d["Leak incidents"] > 0]
+    if r.empty:
+        return 0.0
+    length = r["Longest leak (min)"].round(1)
+    first = ~pd.DataFrame({"g": r["Sensor group"].astype(str).to_numpy(), "t": r["DateTime"].to_numpy(),
+                           "l": length.to_numpy()}).duplicated().to_numpy()
+    extra = (r["Leak incidents"] - 1).clip(lower=0).to_numpy(float)
+    if min_len is None:
+        return float(first.sum() + extra.sum())
+    single = r["Leak incidents"] == 1
+    long_ = length >= min_len
+    overall = float(long_[single].mean()) if single.any() else 1.0
+    share = long_[single].groupby(r.loc[single, "Sensor name"]).mean()
+    sh = r["Sensor name"].map(share).fillna(overall).to_numpy(float)
+    sh = np.where(long_.to_numpy(), sh, 0.0)                 # the step's longest alert is short: all of them are
+    return float((first & long_.to_numpy()).sum() + (extra * sh).sum())
+
+
+def wl_rules(d: pd.DataFrame, rates: CostRates, year: float) -> dict:
+    """The yearly cost under other counting rules (rows), from the same readings as the totals."""
+    rate = float(rates.incident_cost)
+    water_per_min = rates.leak_flow_gpm / 1000.0 * rates.water_price_per_kgal
+    minutes = float(d["Leak minutes"].sum())
+    water = minutes * water_per_min
+    has_len = bool((d.loc[d["Leak incidents"] > 0, "Longest leak (min)"] > 0).any())
+    capped = None
+    if has_len:
+        excess = (d.loc[d["Leak incidents"] > 0, "Longest leak (min)"] - RULE_WATER_CAP_MIN).clip(lower=0).sum()
+        capped = max(0.0, minutes - float(excess)) * water_per_min
+    rows = []
+
+    def add(key, rule, alerts, price, water_cost, estimate=False):
+        total = alerts * price + water_cost
+        rows.append({"key": key, "rule": rule, "alerts": round(alerts), "alert_cost": _money(alerts * price),
+                     "water_cost": _money(water_cost), "total": _money(total), "per_year": _money(total * year),
+                     "estimate": estimate})
+
+    now = float(d["Leak incidents"].sum())
+    once = _alerts(d)
+    add("now", f"Now: each sensor in each alert, ${rate:,.0f} per alert, water for the whole wet time", now, rate, water)
+    add("once", "Charged once per alert (an alert that lists several sensors costs one alert)", once, rate, water, True)
+    if has_len:
+        for m in RULE_MIN_LENGTHS:
+            label = f"{m} minutes" if m < 60 else f"{m // 60} hour{'s' if m >= 120 else ''}"
+            add(f"min{m}", f"Once per alert, only alerts of {label} or more", _alerts(d, m), rate, water, True)
+        add("cap", f"Water counted for at most {RULE_WATER_CAP_MIN / 60:.0f} hours per alert", now, rate, capped)
+    if rate > RULE_ALT_ALERT_COST:
+        add("alt", f"${RULE_ALT_ALERT_COST:,.0f} per alert instead of ${rate:,.0f}", now, RULE_ALT_ALERT_COST, water)
+        if has_len:
+            m = RULE_MIN_LENGTHS[0]
+            add("all", f"All together: once per alert, {m} minutes or more, water {RULE_WATER_CAP_MIN / 60:.0f} hours, "
+                       f"${RULE_ALT_ALERT_COST:,.0f} per alert", _alerts(d, m), RULE_ALT_ALERT_COST, capped, True)
+    note = ("Estimated from the readings (one per sensor and time step): only the longest alert of a step is known, so "
+            "the minimum-length rows can be a little high. " if has_len else
+            "The readings have no alert lengths (saved values only), so the length and water rules are not shown. ")
+    return {"rows": rows, "note": note + "The rows change how alerts are counted, not the rates; savings stay "
+            f"{rates.wl_avoided_share:.0%} of the yearly cost of the repeat leakers."}
+
+
+def combine_rules(items: list) -> dict | None:
+    """Rules of several results with the same rates (saved runs), added row by row."""
+    items = [x for x in items if x and x.get("rows")]
+    if not items:
+        return None
+    keys = [r["key"] for r in items[0]["rows"]]
+    rows = []
+    for k in keys:
+        same = [next((r for r in x["rows"] if r["key"] == k), None) for x in items]
+        if any(v is None for v in same):
+            continue
+        row = dict(same[0])
+        for f in ("alerts", "alert_cost", "water_cost", "total", "per_year"):
+            row[f] = round(sum(float(v[f] or 0) for v in same), 2)
+        row["estimate"] = any(v.get("estimate") for v in same)
+        rows.append(row)
+    return {"rows": rows, "note": items[0].get("note", "")}
+
+
+def combine_basis(items: list) -> dict | None:
+    """Basis of several results (saved runs): amounts added; rates and shares from the first."""
+    items = [x for x in items if x]
+    if not items:
+        return None
+    out = dict(items[0])
+    add = ("alerts", "alert_cost", "leak_minutes", "gallons", "water_cost", "total", "per_year", "repeat_sensors",
+           "repeat_per_year", "savings_per_year", "hours", "abnormal_hours", "kwh")
+    for k in add:
+        if k in out:
+            out[k] = round(sum(float(x.get(k) or 0) for x in items), 2)
+    starts = [x.get("period_start") for x in items if x.get("period_start")]
+    ends = [x.get("period_end") for x in items if x.get("period_end")]
+    out["period_start"], out["period_end"] = (min(starts) if starts else ""), (max(ends) if ends else "")
+    out["days"] = max(float(x.get("days") or 0) for x in items)
+    out["year_factor"] = None if len(items) > 1 else out.get("year_factor")
+    out["runs"] = len(items)
+    return out
 
 
 # ======================================================================== time series
@@ -269,8 +388,14 @@ def ts_costs(table: pd.DataFrame, value_column: str, rates: CostRates, blocks: l
                      "action": "Look for setpoint changes, maintenance work, occupancy or weather in that month."})
     recs = _rank(recs)
     total = float(d["cost"].sum())
+    basis = {"period_start": start, "period_end": end, "days": round(days, 1), "year_factor": round(year, 4),
+             "hours": round(float(d["hours"].sum()), 1), "abnormal_hours": round(float(d["abnormal_h"].sum()), 1),
+             "equipment_kw": rates.equipment_kw, "waste_share": rates.waste_share, "kw_wasted": round(kw, 3),
+             "kwh": round(float(d["kwh"].sum()), 1), "energy_price_kwh": rates.energy_price_kwh,
+             "total": _money(total), "per_year": _money(total * year), "avoided_share": rates.ts_avoided_share,
+             "savings_per_year": _money(total * year * rates.ts_avoided_share)}
     return {
-        "kind": "ts", "period_start": start, "period_end": end, "days": round(days, 1),
+        "kind": "ts", "period_start": start, "period_end": end, "days": round(days, 1), "basis": basis,
         "rates": asdict(rates), "value_column": value_column,
         "totals": {"hours": float(d["hours"].sum()), "abnormal_hours": float(d["abnormal_h"].sum()),
                    "abnormal_share": float(d["abnormal_h"].sum() / max(1e-9, d["hours"].sum())),
