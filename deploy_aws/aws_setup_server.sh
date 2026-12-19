@@ -8,7 +8,7 @@
 #                                                                    # ...plus a free HTTPS certificate
 # What it installs:
 #   1. Python 3 + venv, nginx, rsync, unzip, firewall (ufw)
-#   2. Microsoft ODBC Driver 18 for SQL Server + sqlcmd (to reach Amazon RDS for SQL Server)
+#   2. Microsoft ODBC Driver 18 + sqlcmd (to reach Amazon RDS database)
 #   3. user "tal" (runs the app, no login), folders /opt/extreme_values_TS_WL and /opt/tswl_backups
 #   4. systemd service "extreme-values-ts-wl" (waitress on 127.0.0.1:5300, starts on boot, restarts on crash)
 #   5. nginx site forwarding port 80/443 to the app (uploads up to 50 MB, long reports allowed)
@@ -46,7 +46,7 @@ apt-get update -q
 apt-get install -y -q python3 python3-venv python3-dev build-essential nginx rsync unzip curl gnupg ufw ca-certificates
 ok "python $(python3 --version | cut -d' ' -f2), nginx, rsync"
 
-step "2. Microsoft ODBC Driver 18 for SQL Server"
+step "2. Microsoft ODBC Driver 18"
 if ! odbcinst -q -d 2>/dev/null | grep -q "ODBC Driver 18 for SQL Server"; then
   curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor --yes -o /usr/share/keyrings/microsoft-prod.gpg
   curl -fsSL "https://packages.microsoft.com/config/ubuntu/${VERSION_ID}/prod.list" -o /etc/apt/sources.list.d/mssql-release.list
@@ -54,7 +54,7 @@ if ! odbcinst -q -d 2>/dev/null | grep -q "ODBC Driver 18 for SQL Server"; then
   ACCEPT_EULA=Y apt-get install -y -q msodbcsql18 mssql-tools18 unixodbc-dev
 fi
 grep -q mssql-tools18 /etc/profile.d/mssql.sh 2>/dev/null || echo 'export PATH="$PATH:/opt/mssql-tools18/bin"' > /etc/profile.d/mssql.sh
-ok "$(odbcinst -q -d | grep -m1 'SQL Server') installed (sqlcmd: /opt/mssql-tools18/bin/sqlcmd)"
+ok "$(odbcinst -q -d | grep -m1 'ODBC Driver 18') installed (sqlcmd: /opt/mssql-tools18/bin/sqlcmd)"
 
 step "3. App user and folders"
 id "$APP_USER" &>/dev/null || useradd --system --home "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER"

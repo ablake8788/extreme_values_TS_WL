@@ -15,7 +15,7 @@ from app.services.analytics_summary import facts_for_db
 
 LIST_MAX = 500
 SETUP = ("The summary reports table is missing: run database\\reports\\04_summary_reports_v1_3.sql "
-         "in SSMS once (it adds ta.SummaryReport).")
+         "in the database tool once (it adds ta.SummaryReport).")
 
 
 class SummaryStoreError(RuntimeError):

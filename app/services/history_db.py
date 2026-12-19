@@ -1,5 +1,5 @@
 """
-history_db.py - connection to the report history database (SQL Server) via pyodbc.
+history_db.py - connection to the report history database via pyodbc.
 
 Schema: database/tables/titanium_analytics_history.sql (schemas ta and stg).
 Settings: section [history] in config.ini (names only) and config.local.ini
@@ -11,7 +11,7 @@ Two ways to connect:
   server + driver       a direct connection string (no DSN needed)
 Sign-in: auth = windows (Trusted_Connection) or auth = sql (username + password).
 
-Check with:  .venv\\Scripts\\python.exe tools\\check_sqlserver.py
+Check with:  .venv\\Scripts\\python.exe tools\\check_database.py
 """
 from __future__ import annotations
 
@@ -100,8 +100,8 @@ def pick_driver(s: HistorySettings, installed: list[str]) -> str:
     for name in PREFERRED_DRIVERS:
         if name in installed:
             return name
-    raise HistoryDbError("No Microsoft ODBC Driver 17/18 for SQL Server is installed. "
-                         "Install 'ODBC Driver 18 for SQL Server' (x64) from Microsoft.")
+    raise HistoryDbError("No Microsoft ODBC Driver 17/18 is installed. "
+                         "Install Microsoft ODBC Driver 18 (x64).")
 
 
 def connection_string(s: HistorySettings, driver: str | None = None) -> str:
@@ -144,4 +144,4 @@ def connect(s: HistorySettings | None = None):
         return pyodbc.connect(connection_string(s, driver), timeout=s.timeout_seconds, autocommit=False)
     except pyodbc.Error as exc:
         msg = str(exc.args[-1] if exc.args else exc).replace(s.password, "***") if s.password else str(exc)
-        raise HistoryDbError(f"Could not connect to SQL Server: {msg[:300]}") from exc
+        raise HistoryDbError(f"Could not connect to the history database: {msg[:300]}") from exc

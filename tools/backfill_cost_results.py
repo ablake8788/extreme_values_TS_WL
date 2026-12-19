@@ -1,12 +1,12 @@
 """
-backfill_cost_results.py - fills ta.CostResult (cost and savings of each saved run, for SQL / Power BI)
+backfill_cost_results.py - fills ta.CostResult (cost and savings of each saved run, for reporting)
 for runs saved before the table existed, or recalculates all runs after the [costs] rates changed.
 
   .venv\\Scripts\\python.exe tools\\backfill_cost_results.py          runs without cost rows
   .venv\\Scripts\\python.exe tools\\backfill_cost_results.py --all    every run (new rates)
 
 Needs database\\reports\\05_cost_results_v1_4.sql run once. The same is on the app's
-Analytics TS & WL Summary tab: "Update cost results (Power BI)".
+Analytics TS & WL Summary tab: "Update cost results".
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def main() -> int:
           f"without cost figures: {out['skipped']}   failed: {out['failed']}")
     for e in out["errors"]:
         print(f"  - {e}")
-    print("SQL / Power BI: SELECT * FROM ta.vw_CostBySiteMonth ORDER BY MonthStart DESC;")
+    print("Reporting: SELECT * FROM ta.vw_CostBySiteMonth ORDER BY MonthStart DESC;")
     return 1 if out["failed"] else 0
 
 

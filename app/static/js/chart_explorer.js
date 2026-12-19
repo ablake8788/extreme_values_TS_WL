@@ -29,6 +29,8 @@
     'Confirmed/Materialized Shift': '#7c3aed',
     'Persistence ends': '#64748b',
   };
+  const AI_COLOR = '#dc2626';                       // AI anomaly score: flagged readings (red diamonds)
+  const truthyFlag = (f) => f === true || f === 'True' || f === 1 || f === 'true';
   const PAGE_SIZES = [500, 1000, 2000, 5000, 10000, 0]; // 0 = All
   const ZOOM_LEVELS = [0.1, 0.25, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32];
   const HEIGHTS = { Small: 280, Medium: 380, Large: 520, 'Extra large': 700 };
@@ -199,6 +201,7 @@
           <span class="cx-legend">
             ${Object.entries(STATE_COLORS).filter(([k]) => k !== 'Persistence ends')
               .map(([k, c]) => `<span><i class="cx-dot" style="background:${c}"></i>${k}</span>`).join('')}
+            <span data-cx="ailegend" style="display:none"><i class="cx-dot" style="background:${AI_COLOR};border-radius:1px;transform:rotate(45deg)"></i>AI flagged</span>
           </span>
           <span><span data-cx="cap"></span> <button class="cx-link" data-cx="orig">Show original chart</button></span>
         </div>`;
@@ -427,6 +430,8 @@
       if (num(r.MovingAverage) !== null) rows.push(`Moving avg: ${fmtNum(num(r.MovingAverage))}`);
       if (num(r.UpperLimit) !== null) rows.push(`Limits: ${fmtNum(num(r.LowerLimit))} to ${fmtNum(num(r.UpperLimit))}`);
       if (num(r.ZScore) !== null) rows.push(`Z-score: ${fmtNum(num(r.ZScore))}`);
+      if (num(r.AIAnomalyScore) !== null) rows.push(truthyFlag(r.AIAnomalyFlag)
+        ? `<b style="color:${AI_COLOR}">AI score: ${num(r.AIAnomalyScore).toFixed(2)} (flagged)</b>` : `AI score: ${num(r.AIAnomalyScore).toFixed(2)}`);
       if (S.ref && num(r[S.ref]) !== null) {
         const o = num(r[S.ref]), v = num(r.Value);
         rows.push(`<span style="color:${COLORS.outside}">&#x25A0;</span> Outside temp: <b>${fmtNum(o)}</b>`
@@ -521,6 +526,8 @@
       const y = (v) => PAD_TOP + (1 - (v - lo) / (hi - lo)) * plotH;
       const x = (i) => i * px + px / 2;
       S.layout = { data, px, x, y, h: H };
+      const aiLeg = root && root.querySelector('[data-cx=ailegend]');
+      if (aiLeg) aiLeg.style.display = !S.series && data.some((r) => truthyFlag(r.AIAnomalyFlag)) ? '' : 'none';
 
       const g = plot.getContext('2d');
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -589,6 +596,19 @@
           if (v === null) return;
           g.fillStyle = STATE_COLORS[r.State] || '#ef4444';
           g.beginPath(); g.arc(x(i), y(v), r0, 0, Math.PI * 2); g.fill();
+        });
+      }
+      // AI anomaly score: red diamonds on the readings the AI model flagged
+      if (S.show.extremes || S.show.value) {
+        const d = px >= 6 ? 6 : px >= 2 ? 5 : 4;
+        data.forEach((r, i) => {
+          if (!truthyFlag(r.AIAnomalyFlag)) return;
+          const v = num(r.Value);
+          if (v === null) return;
+          const cx = x(i), cy = y(v);
+          g.beginPath(); g.moveTo(cx, cy - d); g.lineTo(cx + d, cy); g.lineTo(cx, cy + d); g.lineTo(cx - d, cy); g.closePath();
+          g.fillStyle = AI_COLOR; g.fill();
+          g.strokeStyle = '#7f1d1d'; g.lineWidth = 1.2; g.stroke();
         });
       }
     }
@@ -766,6 +786,7 @@
       if (S.ref && S.show.outside && !S.series) items.push(['line', COLORS.outside, S.ref]);
       if (S.show.extremes) Object.entries(STATE_COLORS).filter(([k]) => k !== 'Persistence ends')
         .forEach(([k, c]) => items.push(['dot', c, k]));
+      if (!S.series && data.some((r) => truthyFlag(r.AIAnomalyFlag))) items.push(['dot', AI_COLOR, 'AI flagged']);
       let lx = margin;
       const ly = headH + H + 12 * dpr;
       g.font = `${11 * dpr}px "Segoe UI", Arial, sans-serif`;
@@ -861,7 +882,7 @@
       const data = pageRows();
       const preferred = ['Timestamp', 'Value', 'MovingAverage', 'RollingStdDev', 'UpperLimit', 'LowerLimit', 'ZScore',
         'ExtremeFlag', 'ExtremeDirection', 'State', 'PersistenceCount', 'ROC', 'ROC_ZScore', 'AbnormalChangeFlag',
-        'MaterialChangeFlag', 'MaterialityScore'];
+        'MaterialChangeFlag', 'MaterialityScore', 'AIAnomalyScore', 'AIAnomalyFlag'];
       const cols = preferred.filter((c) => c in data[0]).concat(Object.keys(data[0]).filter((c) => !preferred.includes(c)));
       const first = data[0], last = data[data.length - 1];
       const name = window.TAL_fileName   // <source>_extreme_data_p<N>_<dates>.xlsx

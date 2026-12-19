@@ -4,10 +4,10 @@
 
    One script for everything you need to look at or fix around the history
    database (schemas ta / stg in PBI_Projects), on the PC (localhost) or on
-   the server (.\SQLEXPRESS1). Run it whole (F5) in SSMS, or select one
+   the server (.\SQLEXPRESS1). Run it whole (F5) in the database tool, or select one
    section and press F5.
 
-     1. Instance        which SQL Server / instance / connection you are on
+     1. Instance        which database server / instance / connection you are on
      2. Location        are the history objects in PBI_Projects (or by mistake in master)
      3. Inventory       schemas, tables, views, procedures (expect stg 2 tables;
                         ta 10 tables, 4 views, 2 procedures)
@@ -17,7 +17,7 @@
      6. Saved data      runs, source files, results, time gaps, reports
      7. Optional        create the schemas only (commented out)
 
-   Requires SQL Server 2016+. Only section 5 changes anything (adds a login /
+   Requires database server 2016+. Only section 5 changes anything (adds a login /
    user / roles if missing); everything else only reads. Safe to run again.
    Before section 3-6 work, the tables must exist: run
    database\tables\titanium_analytics_history.sql (Version 1.1) first.

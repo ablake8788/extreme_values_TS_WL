@@ -260,14 +260,18 @@ def make_report():
         analysis = None
     cost = (cost_section.for_analysis(analysis) if isinstance(analysis, dict) and analysis.get("token")
             else cost_section.for_results(raw))
+    from app.services import ai_anomaly             # AI anomaly score section
+    ai = ai_anomaly.for_results(raw, (analysis or {}).get("value_column") if isinstance(analysis, dict) else "",
+                                analysis if isinstance(analysis, dict) else None)
     files = []
     if fmt in ("docx", "both"):
-        files.append((base + ".docx", cost_section.add_to_docx(build_report(prepared, facts, text, ref_name), cost)))
+        files.append((base + ".docx", ai_anomaly.add_to_docx(
+            cost_section.add_to_docx(build_report(prepared, facts, text, ref_name), cost), ai)))
     if fmt in ("xlsx", "both"):
         try:
             files.append((base + ".xlsx", build_xlsx_report(raw, facts, text, location, units,
                                                             Path(up.filename).name, include_data=include_data,
-                                                            cost=cost)))
+                                                            cost=cost, ai=ai)))
         except Exception as exc:  # keep the Word report if only the Excel part fails
             current_app.logger.exception("Excel report failed")
             if not files:

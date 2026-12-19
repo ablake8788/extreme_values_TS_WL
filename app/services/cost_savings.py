@@ -79,7 +79,8 @@ def _set(r, f, v):
 
 
 def kind_of(value_column: str) -> str:
-    return "wl" if str(value_column or "").strip() in WL_VALUE_COLUMNS else "ts"
+    first = str(value_column or "").split(" + ")[0]          # several value columns: "Leak minutes + Open leaks"
+    return "wl" if first.strip() in WL_VALUE_COLUMNS else "ts"
 
 
 def _money(x) -> float:

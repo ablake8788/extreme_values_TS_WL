@@ -3,8 +3,8 @@
    full report data (what the History tab rebuilds)
    Extreme & Change Analytics Lab (Titanium Analytics), history database PBI_Projects
 
-   READ ONLY - changes nothing. Run the whole file (F5) in SSMS, or select one
-   part and press F5. SQL Server 2016 or newer.
+   READ ONLY - changes nothing. Run the whole file (F5) in the database tool, or select one
+   part and press F5. Database server version 2016 or newer.
 
    PART 1  SCHEMA      every 1.2 column, index, procedure and view: OK / MISSING
    PART 2  SAVED DATA  sensors with their details, latest runs, outside temperature

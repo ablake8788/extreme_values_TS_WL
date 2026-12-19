@@ -26,7 +26,7 @@
       <button role="tab" data-tab="ts" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-5 4 3 7-8"/></svg>TS Analytics</button>
       <button role="tab" data-tab="wl" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg>WL Analytics</button>
       <button role="tab" data-tab="cost" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Cost &amp; savings</button>
-      <button role="tab" data-tab="history" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>History &amp; Power BI</button>
+      <button role="tab" data-tab="history" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>History &amp; reporting</button>
       <button role="tab" data-tab="summary" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8"/></svg>TS &amp; WL Summary</button>
       <button role="tab" data-tab="sample" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg>Sample report</button>
     </nav>
@@ -46,7 +46,7 @@
         </div>
       </div>
       <div>
-        <p style="margin-top:4px">We combine <b>extreme value detection, change detection, weather adjustment, water leak analytics, cost and savings, and a SQL Server history</b> in one application, with Word and Excel reports for management and a Power BI view of cost by site and month.</p>
+        <p style="margin-top:4px">We combine <b>extreme value detection, change detection, weather adjustment, water leak analytics, cost and savings, and a history database</b> in one application, with Word and Excel reports for management and a reporting tools view of cost by site and month.</p>
       </div>
     </div>
     <div class="hero">
@@ -73,7 +73,7 @@
       <div><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
         <h3>Cost &amp; savings</h3><p>Yearly cost, savings and how each number is calculated, under different counting rules.</p><button data-go="cost">Change the rates</button></div>
       <div><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6zM14 2v6h6"/></svg></div>
-        <h3>History &amp; reports</h3><p>Saved runs in SQL Server, cost by month for Power BI, and a C-level summary report.</p><button data-go="summary">Read the summary</button></div>
+        <h3>History &amp; reports</h3><p>Saved runs in the history database, cost by month for reporting, and a C-level summary report.</p><button data-go="summary">Read the summary</button></div>
     </div>
     <div class="calc">
       <div>
@@ -179,14 +179,14 @@
 
   <!-- ============================================================ HISTORY -->
   <section class="view" id="history" role="tabpanel">
-    <div class="head"><div><div class="eyebrow">TS History · WL History · SQL Server</div><h2 style="margin-top:8px">Every run is saved. Cost by month is ready for Power BI.</h2>
+    <div class="head"><div><div class="eyebrow">TS History · WL History · History database</div><h2 style="margin-top:8px">Every run is saved. Cost by month is ready for reporting.</h2>
       <p>Save to history stores the source file byte for byte, the run's settings, every result and the run's cost per month (ta.CostResult). Reports can be rebuilt from any saved run.</p></div></div>
     <div class="grid g-main">
       <div class="card"><h3>Saved runs · Harbor Point Tower</h3><table class="t" id="runsT" style="margin-top:8px"></table></div>
       <div class="card"><h3>Cost by month · WL and TS</h3><div class="chart"><canvas id="monthChart" height="250"></canvas></div>
         <div class="legend"><span><i style="background:#2f6fed"></i>Leak alerts</span><span><i style="background:#93b4f5"></i>Water</span><span><i style="background:#0f766e"></i>TS energy</span></div></div>
     </div>
-    <div class="card" style="margin-top:18px"><div class="row space"><h3>Power BI · ta.vw_CostBySiteMonth</h3><span class="badge b-info">SQL view</span></div>
+    <div class="card" style="margin-top:18px"><div class="row space"><h3>Reporting view · ta.vw_CostBySiteMonth</h3><span class="badge b-info">SQL view</span></div>
       <table class="t" id="pbiT" style="margin-top:8px"></table>
       <p class="note">One row per customer, site, kind and month. Saving the same data twice does not count twice: the view keeps the newest run per sensor and month.</p></div>
   </section>
@@ -216,7 +216,7 @@
     <li><b>TS Analytics</b>: pick a sensor and a period. Move the z threshold and the persistence hours and watch the flags change. AHU-2 and CHW supply have a real setpoint shift in August.</li>
     <li><b>WL Analytics</b>: color the floor map by alerts, leak hours or cost. Select a unit to see its sensors; the table lists the repeat leakers.</li>
     <li><b>Cost &amp; savings</b>: change the rates. The calculation steps, the counting rules table and the recommendations update at once.</li>
-    <li><b>History &amp; Power BI</b>: the saved runs of the year and the monthly cost that Power BI reads from ta.vw_CostBySiteMonth.</li>
+    <li><b>History &amp; reporting</b>: the saved runs of the year and the monthly cost that reporting tools read from ta.vw_CostBySiteMonth.</li>
     <li><b>Analytics TS &amp; WL Summary</b>: the management report built from the same numbers. Print it or save it as a PDF.</li>
     <li><b>Sample report</b>: a real Analytics TS &amp; WL Summary produced by the app, with the Word file to download.</li>
   </ol>

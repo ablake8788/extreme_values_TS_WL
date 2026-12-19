@@ -65,7 +65,11 @@ MAX_CATEGORY_VALUES = 12
 # spaces, "_" or "-".
 # PRIMARY_NAMES name a series ("La-Z-Boy Pickerington - AHU1 temperature"); the other group
 # columns (Customer, Address, Sensor location ...) only narrow the choice at step 2.
-PRIMARY_NAMES = ("site", "sitename", "sensorcategory", "sensorname", "sensorgroup")   # sensorgroup: water leak files
+PRIMARY_NAMES = ("site", "sitename", "sensorcategory", "sensorname", "sensorgroup",   # sensorgroup: water leak files
+                 "valuecolumn")       # several value columns in one analysis (see extract_series)
+SERIES_COLUMN = "Value column"       # the column that names each value column when several are analyzed
+MULTI_SEP = " + "                    # value_column "AHU 1 [F] + AHU 2 [F]": several value columns
+_MULTI_VALUE = "__value__"
 GROUP_NAMES = PRIMARY_NAMES + ("customer", "customername", "address", "sensorlocation", "location")
 ID_NAMES = ("sensorid", "readingid", "deviceid", "pointid", "recordid")
 MAX_GROUP_VALUES = 500
@@ -168,15 +172,49 @@ def group_combos(df: pd.DataFrame) -> list:
     return [{"values": dict(zip(map(str, cols), k)), "count": int(counts[k])} for k in seen]
 
 
+def wanted_values(want) -> list | None:
+    """The values a step 2 filter keeps: None = any (blank / "All"), else a list of one or more values.
+    A filter is a value ("Site A") or, from a multi-select, a list (["Site A", "Site B"])."""
+    if want is None:
+        return None
+    items = list(want) if isinstance(want, (list, tuple, set)) else [want]
+    vals = [str(x).strip() for x in items if x is not None and str(x).strip() != ""]
+    if not vals or any(v in ("All", ALL) for v in vals):
+        return None
+    return list(dict.fromkeys(vals))
+
+
+def is_multi(want) -> bool:
+    """A filter set to several values (a multi-select with two or more ticked)."""
+    w = wanted_values(want)
+    return bool(w) and len(w) > 1
+
+
+def normalize_filters(filters):
+    """{column: value | [values] | "__all__"} with a one-value list made a plain value (as before)."""
+    if not isinstance(filters, dict):
+        return filters
+    out = {}
+    for k, v in filters.items():
+        if isinstance(v, (list, tuple, set)):
+            w = wanted_values(v)
+            out[k] = ALL if w is None else (w[0] if len(w) == 1 else w)
+        else:
+            out[k] = v
+    return out
+
+
 def _filter_mask(df: pd.DataFrame, filters) -> pd.Series | None:
-    """Rows matching {column: value} (blank / "All" = any). Unknown columns are ignored."""
+    """Rows matching {column: value or [values]} (blank / "All" = any). Unknown columns are ignored."""
     if not isinstance(filters, dict):
         return None
     mask = None
     for col, want in filters.items():
-        if col not in df.columns or want is None or str(want).strip() in ("", "All", "__all__"):
+        vals = wanted_values(want)
+        if col not in df.columns or vals is None:
             continue
-        m = df[col].astype(str).str.strip() == str(want).strip()
+        col_s = df[col].astype(str).str.strip()
+        m = col_s == vals[0] if len(vals) == 1 else col_s.isin(vals)
         mask = m if mask is None else (mask & m)
     return mask
 
@@ -184,7 +222,12 @@ def _filter_mask(df: pd.DataFrame, filters) -> pd.Series | None:
 def filter_label(filters) -> str:
     if not isinstance(filters, dict):
         return ""
-    return ", ".join(f"{k} = {v}" for k, v in filters.items() if v not in (None, "", "All", ALL))
+    out = []
+    for k, v in filters.items():
+        vals = wanted_values(v)
+        if vals:
+            out.append(f"{k} = {' / '.join(vals)}")
+    return ", ".join(out)
 
 
 def last_series_groups():
@@ -197,7 +240,7 @@ def _all_columns(df: pd.DataFrame, filters) -> list:
     """Group columns set to "All" (ALL) that really hold several values."""
     if not isinstance(filters, dict):
         return []
-    return [c for c, v in filters.items() if v == ALL and c in df.columns and c in group_columns(df)
+    return [c for c, v in filters.items() if (v == ALL or is_multi(v)) and c in df.columns and c in group_columns(df)
             and df[c].dropna().astype(str).str.strip().nunique() > 1]
 
 
@@ -458,6 +501,11 @@ def extract_series(df: pd.DataFrame, timestamp_col: str | None, value_col: str,
     filters (optional) {column: value} keeps only the readings of one site /
     sensor category, for files that stack several (see group_columns).
     """
+    cols = value_columns(df, value_col)
+    if len(cols) > 1:                       # several value columns: one series per column, joined
+        return _extract_multi(df, timestamp_col, cols, start, end, filters)
+    if cols:
+        value_col = cols[0]
     if value_col not in df.columns:
         raise DataLoadError(f"Value column '{value_col}' not found.")
     values = pd.to_numeric(df[value_col], errors="coerce")
@@ -518,6 +566,45 @@ def extract_series(df: pd.DataFrame, timestamp_col: str | None, value_col: str,
     _LAST_META.set(_series_meta(df, combined.index, value_col))
 
     return list(combined["ts"]), list(combined["val"])
+
+
+def value_columns(df: pd.DataFrame | None, value_col) -> list:
+    """The value columns of a request: ["AHU 1 [F]"], or several from a multi-select, sent as a list or
+    as "AHU 1 [F] + AHU 2 [F]" (a real column of that name always wins)."""
+    if isinstance(value_col, (list, tuple)):
+        return [str(c) for c in value_col if str(c).strip()]
+    v = str(value_col or "")
+    if df is not None and v in df.columns:
+        return [v]
+    parts = [p.strip() for p in v.split(MULTI_SEP)] if MULTI_SEP in v else []
+    if len(parts) > 1 and (df is None or all(p in df.columns for p in parts)):
+        return parts
+    return [v] if v else []
+
+
+def _extract_multi(df: pd.DataFrame, timestamp_col, cols: list, start, end, filters):
+    """Several value columns: the file is stacked, one block per column with a "Value column" column
+    naming it, and analyzed like "All sensors" - each column on its own, the results joined."""
+    missing = [c for c in cols if c not in df.columns]
+    if missing:
+        raise DataLoadError(f"Value column '{missing[0]}' not found.")
+    keep = [c for c in df.columns if c not in cols]
+    parts = []
+    for c in cols:
+        p = df[keep].copy()
+        p.attrs = {}                         # (file attributes hold arrays: pandas cannot compare them in concat)
+        p[_MULTI_VALUE] = df[c].to_numpy()
+        p[SERIES_COLUMN] = c
+        parts.append(p)
+    long = pd.concat(parts, ignore_index=True)
+    long.attrs = {k: v for k, v in df.attrs.items() if k != "_read_key"}
+    rows = df.attrs.get("source_rows")
+    if rows is not None and len(rows) == len(df):
+        long.attrs["source_rows"] = list(rows) * len(cols)
+    f = dict(normalize_filters(filters) or {})
+    # the value column goes first in each series' name unless a site / sensor is split too
+    f[SERIES_COLUMN] = ALL
+    return extract_series(long, timestamp_col, _MULTI_VALUE, start, end, f)
 
 
 def _by_unique(col: pd.Series, conv) -> list:

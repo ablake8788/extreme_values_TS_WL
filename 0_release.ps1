@@ -4,7 +4,7 @@
 # Run from the extreme_values_TS_WL folder in a PowerShell window from the Start menu
 # (not PyCharm's Terminal):
 #
-#   .\0_release.ps1 -Message "Cost results for Power BI"            the normal release
+#   .\0_release.ps1 -Message "Cost results for reporting"            the normal release
 #   .\0_release.ps1 -Message "..." -Fresh                           ...with a brand-new .venv
 #   .\0_release.ps1 -Message "..." -MergeTo main                    ...and merge dev into main
 #   .\0_release.ps1 -Message "..." -NoConnect                       ...do not open Remote Desktop

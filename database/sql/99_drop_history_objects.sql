@@ -5,7 +5,7 @@
    go with them). ALL STORED HISTORY IS LOST - files, runs, results, reports.
 
    Only objects of that script are named here; nothing else in PBI_Projects
-   is touched. Safe to run again (DROP ... IF EXISTS, SQL Server 2016+).
+   is touched. Safe to run again (DROP ... IF EXISTS, database server 2016+).
    Order: views and procedures first, then tables child -> parent (foreign keys).
    The schemas ta and stg are kept; see the end to drop them too.
    To rebuild: run titanium_analytics_history.sql again.

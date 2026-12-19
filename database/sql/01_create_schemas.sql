@@ -1,5 +1,5 @@
 /* 01_create_schemas.sql - creates the schemas for the report history database
-   Database: PBI_Projects (local SQL Server). Safe to run again.
+   Database: PBI_Projects (local database server). Safe to run again.
    Next: run database\tables\titanium_analytics_history.sql in the same database. */
 
 USE PBI_Projects;

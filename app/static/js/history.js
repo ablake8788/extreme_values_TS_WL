@@ -1,5 +1,5 @@
 /*
- * history.js - the History tab: saved runs from the history database (SQL Server),
+ * history.js - the History tab: saved runs from the history database,
  * and their "Generate report & chart" rebuilt from the saved results.
  *
  *   Tabs at the top of the page: TS Analysis (everything as before) | TS History | TS Utility
@@ -196,6 +196,10 @@
 
     q('[data-hi=period]').onchange = () => { customRun(); if (q('[data-hi=period]').value !== 'custom') loadRuns(); };
     q('[data-hi=runFrom]').onchange = q('[data-hi=runTo]').onchange = () => loadRuns();
+    if (window.TAL_multi) {                          // several sites / sensors at once
+      window.TAL_multi.enhance(q('[data-hi=site]'), { all: '' });
+      window.TAL_multi.enhance(q('[data-hi=sensor]'), { all: '' });
+    }
     q('[data-hi=site]').onchange = () => { fillSensors(); loadRuns(); };
     q('[data-hi=sensor]').onchange = () => loadRuns();
     q('[data-hi=refresh]').onclick = reset;
@@ -267,10 +271,11 @@
 
   function fillSensors() {
     const f = window.TAL_historyFilters || { sensors: [] };
-    const site = q('[data-hi=site]').value;
-    const keep = q('[data-hi=sensor]').value;
+    const sites = picked('site');
+    const site = sites.length === 1 ? sites[0] : '';
+    const keep = picked('sensor');
     // one entry per sensor: channel + SensorID (two sensors can share a channel name, e.g. "AHU 1 (channel 0)")
-    const list = f.sensors.filter((s) => !site || s.site === site);
+    const list = f.sensors.filter((s) => !sites.length || sites.includes(s.site));
     const seen = new Set();
     const opts = [];
     list.forEach((s) => {
@@ -284,7 +289,15 @@
     });
     opts.sort((a, b) => a.label.localeCompare(b.label));
     q('[data-hi=sensor]').innerHTML = '<option value="">All sensors</option>' +
-      opts.map((o) => `<option value="${esc(o.value)}"${o.value === keep ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
+      opts.map((o) => `<option value="${esc(o.value)}"${keep.includes(o.value) ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
+    const s = q('[data-hi=sensor]');
+    if (![...s.options].some((o) => o.selected)) s.options[0].selected = true;
+  }
+  // the ticked values of the Site / Sensor list ([] = all)
+  function picked(name) {
+    const sel = q(`[data-hi=${name}]`);
+    const v = window.TAL_multi ? window.TAL_multi.values(sel) : [sel.value];
+    return v.filter((x) => x !== '');
   }
   function customRun() {
     const on = q('[data-hi=period]').value === 'custom';
@@ -304,12 +317,12 @@
     if (p.get('period') === 'custom') {
       p.set('from', q('[data-hi=runFrom]').value); p.set('to', q('[data-hi=runTo]').value);
     }
-    if (q('[data-hi=site]').value) p.set('site', q('[data-hi=site]').value);
-    if (q('[data-hi=sensor]').value) {
-      const v = JSON.parse(q('[data-hi=sensor]').value);
-      p.set('sensor', v.sensor);
-      if (v.id) p.set('sensor_id', v.id);
-    }
+    picked('site').forEach((s) => p.append('site', s));
+    const sensors = picked('sensor').map((v) => JSON.parse(v));
+    if (sensors.length === 1) {
+      p.set('sensor', sensors[0].sensor);
+      if (sensors[0].id) p.set('sensor_id', sensors[0].id);
+    } else if (sensors.length > 1) p.set('sensors', JSON.stringify(sensors));
     p.set('kind', KIND);
     msg('Reading the saved runs...');
     try {

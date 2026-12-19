@@ -456,7 +456,8 @@ def write_ai_sheet(wb, text, gen):
 
 # ---------------------------------------------------------------- main entry point
 def build_xlsx_report(raw: pd.DataFrame, facts: dict | None, text, location: str, units: str,
-                      source_name: str = "", include_data: bool = True, cost: dict | None = None) -> bytes:
+                      source_name: str = "", include_data: bool = True, cost: dict | None = None,
+                      ai: dict | None = None) -> bytes:
     d = normalize(raw)
     if len(d) < 2:
         raise ValueError("Need at least 2 readings to build the Excel report.")
@@ -963,6 +964,9 @@ def build_xlsx_report(raw: pd.DataFrame, facts: dict | None, text, location: str
     if cost:                                  # Cost and savings figures (services/cost_section.py)
         from app.services.cost_section import add_sheet
         add_sheet(wb, cost)
+    if ai:                                    # AI anomaly score (services/ai_anomaly.py)
+        from app.services import ai_anomaly
+        ai_anomaly.add_sheet(wb, ai, 2 if cost else 1)
     wb.active = 0
     buf = io.BytesIO()
     wb.save(buf)

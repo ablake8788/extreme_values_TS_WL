@@ -73,7 +73,7 @@ The business view of the same database: what each entity means, which app functi
 | 11 | [ta.TimeGap](#tatimegap) | Analysis runs and results | 14 | AnalysisRunId, GapNumber | readings removed by Max time gap |
 | 12 | [ta.Report](#tareport) | Reports | 21 | ReportId | each Word / Excel report of a run + its facts |
 | 13 | [ta.SummaryReport](#tasummaryreport) | Reports | 27 | SummaryReportId | Analytics TS & WL Summary reports (tab: Analytics TS & WL Summary) |
-| 14 | [ta.CostResult](#tacostresult) | Cost and savings | 24 | CostResultId | cost and savings of each saved run: one row per run and per month (SQL / Power BI) |
+| 14 | [ta.CostResult](#tacostresult) | Cost and savings | 24 | CostResultId | cost and savings of each saved run: one row per run and per month (for reporting) |
 
 ## 4. Relationships
 
@@ -612,7 +612,7 @@ Indexes:
 
 ### ta.CostResult
 
-cost and savings of each saved run: one row per run and per month (SQL / Power BI). Area: Cost and savings. 24 columns.
+cost and savings of each saved run: one row per run and per month (for reporting). Area: Cost and savings. 24 columns.
 
 | # | Column | Type | Null | Key | Default | Description |
 |---|---|---|---|---|---|---|
@@ -621,7 +621,7 @@ cost and savings of each saved run: one row per run and per month (SQL / Power B
 | 3 | PeriodType | varchar(10) | no |  |  | 'Run' (the whole run) \| 'Month' |
 | 4 | PeriodStart | date | no |  |  | first day with data (Month: in that month) |
 | 5 | PeriodEnd | date | no |  |  | last day with data |
-| 6 | MonthStart | date | yes |  |  | Month rows: the 1st of the month (for Power BI) |
+| 6 | MonthStart | date | yes |  |  | Month rows: the 1st of the month (for reporting) |
 | 7 | Kind | char(2) | no |  |  | 'TS' (time series) \| 'WL' (water leak) |
 | 8 | Days | decimal(9,2) | yes |  |  | days covered by the data (Run rows) |
 | 9 | Sensors | int | yes |  |  |  |
@@ -664,13 +664,13 @@ Indexes:
 
 | View | Purpose | Reads from | Used by |
 |---|---|---|---|
-| ta.vw_RawReading_SourceLayout | raw readings in the original file layout (Date, Time, Timezone, Timestamp (UTC), Day/Night, value, outside temperature) | ta.RawReading, ta.Sensor | SSMS / exports: recreate the original file |
-| ta.vw_Reading | one reading per sensor and time across all uploads (newest upload wins) | ta.RawReading | SSMS, Power BI |
-| ta.vw_AnalysisResult_CsvLayout | results in the app's CSV column order | ta.AnalysisResult | SSMS / exports: recreate the results CSV |
-| ta.vw_RunHistory | one line per analysis run: site, sensor, file, parameters, counts of result files, reports and Extreme readings | ta.AnalysisRun, ta.SourceFile, ta.Sensor, ta.Site, ta.ResultFile, ta.Report, ta.AnalysisResult | SSMS, Power BI (run overview) |
-| ta.vw_SummaryReport | the saved summary reports list without the file contents (sizes only) | ta.SummaryReport | SSMS, Power BI |
-| ta.vw_CostResult | cost rows with customer, site, sensor, Network Id, file and run date | ta.CostResult, ta.AnalysisRun, ta.Sensor, ta.Site, ta.SourceFile | ta.vw_CostBySiteMonth, Power BI |
-| ta.vw_CostBySiteMonth | cost and savings per customer, site, Kind (TS / WL) and month; newest run per sensor, value column and month | ta.vw_CostResult | Power BI; the app (cost history in every report and in the Summary report) |
+| ta.vw_RawReading_SourceLayout | raw readings in the original file layout (Date, Time, Timezone, Timestamp (UTC), Day/Night, value, outside temperature) | ta.RawReading, ta.Sensor | the database tool / exports: recreate the original file |
+| ta.vw_Reading | one reading per sensor and time across all uploads (newest upload wins) | ta.RawReading | database tool, reporting |
+| ta.vw_AnalysisResult_CsvLayout | results in the app's CSV column order | ta.AnalysisResult | the database tool / exports: recreate the results CSV |
+| ta.vw_RunHistory | one line per analysis run: site, sensor, file, parameters, counts of result files, reports and Extreme readings | ta.AnalysisRun, ta.SourceFile, ta.Sensor, ta.Site, ta.ResultFile, ta.Report, ta.AnalysisResult | database tool, reporting (run overview) |
+| ta.vw_SummaryReport | the saved summary reports list without the file contents (sizes only) | ta.SummaryReport | database tool, reporting |
+| ta.vw_CostResult | cost rows with customer, site, sensor, Network Id, file and run date | ta.CostResult, ta.AnalysisRun, ta.Sensor, ta.Site, ta.SourceFile | ta.vw_CostBySiteMonth, reporting tools |
+| ta.vw_CostBySiteMonth | cost and savings per customer, site, Kind (TS / WL) and month; newest run per sensor, value column and month | ta.vw_CostResult | reporting tools; the app (cost history in every report and in the Summary report) |
 
 ## 7. Stored procedures
 

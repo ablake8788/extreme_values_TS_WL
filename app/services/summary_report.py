@@ -317,6 +317,24 @@ def build_docx(s: dict) -> bytes:
     doc.add_paragraph(s["sections"]["accuracy_lead"])
     _table(doc, *tb["detection"], rating_col=7)
     _bullets(doc, s["detection_notes"])
+    for a in s.get("ai_anomaly") or []:              # AI anomaly score (services/ai_anomaly.py)
+        p = doc.add_paragraph()
+        p.add_run(f"AI anomaly score - {a['case']}").bold = True
+        if a.get("error"):
+            doc.add_paragraph(f"The AI anomaly score could not be calculated: {a['error']}")
+            continue
+        doc.add_paragraph(a["lead"])
+        if a.get("top"):
+            multi = "Sensor" in a["top_head"]
+            _table(doc, a["top_head"], a["top"],
+                   widths=[1.15, 1.45, 0.7, 0.6, 0.6, 1.0, 1.2] if multi else [1.3, 0.8, 0.7, 0.7, 1.4, 1.6])
+    if s.get("ai_anomaly"):
+        p = doc.add_paragraph()
+        r = p.add_run("The AI anomaly score is an Isolation Forest (machine learning) score from 0 (ordinary) to 1 (very "
+                      "unusual) for every reading, a second opinion next to the rules; settings in config.ini [ai_anomaly]. "
+                      "Each TS / WL report has the full AI anomaly score section.")
+        r.italic = True
+        r.font.size = Pt(9)
 
     doc.add_heading("7. Cost and savings figures", level=1)
     doc.add_paragraph(s["sections"]["cost_lead"])
@@ -435,6 +453,17 @@ def build_xlsx(s: dict) -> bytes:
         if cb["rules_note"]:
             ws = wb[name[:31]]
             ws.cell(ws.max_row + 2, 1, cb["rules_note"])
+    for a in s.get("ai_anomaly") or []:              # AI anomaly score (services/ai_anomaly.py)
+        name = f"AI anomaly {a['case'][:2].strip()}"
+        k = 2
+        while name in wb.sheetnames:
+            name, k = f"AI anomaly {a['case'][:2].strip()} {k}", k + 1
+        if a.get("error"):
+            sheet(wb.create_sheet(name[:31]), [f"AI anomaly score - {a['case']}",
+                                              f"Could not be calculated: {a['error']}"], ["Item"], [])
+        else:
+            sheet(wb.create_sheet(name[:31]), [f"AI anomaly score - {a['case']}", a["lead"]], a["top_head"], a["top"],
+                  widths=[18, 30, 12, 10, 10, 20, 28][:len(a["top_head"])])
     for h in s.get("cost_history") or []:
         sheet(wb.create_sheet(f"Cost history {h['kind'].upper()}"[:31]),
               [f"Cost history for {h['site']} ({h['kind'].upper()}, saved runs, ta.CostResult)"], *history_rows(h),

@@ -2,9 +2,9 @@
    00_create_database.sql - a NEW, empty report history database
    Extreme & Change Analytics Lab (Titanium Analytics)
 
-   Run first on a fresh SQL Server (2016 or newer, Express is fine).
+   Run first on a fresh database server (2016 or newer, Express is fine).
    Creates the database PBI_Projects if it is not there and makes sure its
-   compatibility level is at least 130 (SQL Server 2016) - the history tables
+   compatibility level is at least 130 (version 2016) - the history tables
    use ISJSON / JSON_VALUE, which need 130+.
    Safe to run again: an existing database is left as it is (only a too-low
    compatibility level is raised).
@@ -30,6 +30,6 @@ END
 GO
 /* Check: one row, compatibility_level 130 or higher, state ONLINE */
 SELECT name, compatibility_level, state_desc, recovery_model_desc,
-       CAST(SERVERPROPERTY('ProductVersion') AS varchar(20)) AS sql_server_version
+       CAST(SERVERPROPERTY('ProductVersion') AS varchar(20)) AS server_version
 FROM sys.databases WHERE name = N'PBI_Projects';
 GO

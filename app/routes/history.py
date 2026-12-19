@@ -1,5 +1,5 @@
 """
-history.py - "Save to history" on demand (report history database, SQL Server).
+history.py - "Save to history" on demand (history database).
 
   GET  /api/history/status         {"enabled", "auto_save"} - shows / hides the buttons
   POST /api/history/save-analysis  the same JSON as /api/analyze -> {"history": {"run_id", "status"}}
@@ -37,22 +37,47 @@ def status():
 @history_bp.post("/save-analysis")
 def save_analysis():
     """Runs the analysis again with exactly the shown parameters and saves it.
-    "All sites" (files with several sites / sensors): one run per site, each with that site's
-    own analysis, so the History tab has one run - and one chart - per sensor."""
-    from app.routes import api
+    "All sites" or several sites / sensors ticked (files with several): one run per sensor, each with
+    that sensor's own analysis, so the History tab has one run - and one chart - per sensor.
+    Several value columns: one run per column (and per sensor)."""
     from app.services import data_loader as dl
     data = request.get_json(force=True) or {}
     if not history_writer.is_enabled():
         return jsonify({"error": "The history database is switched off ([history] enabled = false)."}), 400
+    if isinstance(data.get("filters"), dict):
+        data = dict(data, filters=dl.normalize_filters(data["filters"]))
+    cols = dl.value_columns(None, data.get("value_column"))
+    if len(cols) <= 1:
+        payload, status = _save_sensors(data)
+        return jsonify(payload), status
+    runs, errors = [], []
+    for col in cols:
+        payload, _ = _save_sensors(dict(data, value_column=col))
+        h = payload.get("history") or {}
+        for r in h.get("runs") or ([{"run_id": h["run_id"], "status": h.get("status"), "label": ""}] if h.get("run_id") else []):
+            runs.append(dict(r, label=" - ".join(x for x in (r.get("label"), col) if x)))
+        if payload.get("error"):
+            errors.append(f"{col}: {payload['error']}")
+        errors += [f"{col}: {e}" for e in h.get("errors") or []]
+    if not runs:
+        return jsonify({"error": "Not saved: " + "; ".join(errors)}), 502
+    return jsonify({"history": {"run_id": runs[0]["run_id"], "run_ids": [r["run_id"] for r in runs],
+                                "runs": runs, "status": runs[0]["status"], "errors": errors}})
+
+
+def _save_sensors(data: dict):
+    """One value column: one run, or one run per sensor for "All" / several ticked. (payload, status)"""
+    from app.routes import api
+    from app.services import data_loader as dl
     filters = data.get("filters") if isinstance(data.get("filters"), dict) else {}
-    if dl.ALL in filters.values():
+    if dl.ALL in filters.values() or any(dl.is_multi(v) for v in filters.values()):
         path = api._resolve_path(data.get("token", ""))
         if not path:
-            return jsonify({"error": "Unknown or expired upload. Please upload the file again."}), 400
+            return {"error": "Unknown or expired upload. Please upload the file again."}, 400
         sheet = data.get("sheet") or ""
         df = dl.read_sheet(str(path), sheet) if sheet else dl.read_table(str(path))
-        fixed = {k: v for k, v in filters.items() if v not in (dl.ALL, None, "")}
-        combos = [c["values"] for c in dl.group_combos(df) if all(c["values"].get(k) == str(v) for k, v in fixed.items())]
+        fixed = {k: dl.wanted_values(v) for k, v in filters.items() if dl.wanted_values(v)}
+        combos = [c["values"] for c in dl.group_combos(df) if all(c["values"].get(k) in vals for k, vals in fixed.items())]
         if len(combos) > 1:
             runs, errors = [], []
             for combo in combos:
@@ -65,13 +90,15 @@ def save_analysis():
                 else:
                     errors.append(f"{label}: {hist.get('error') or 'not saved'}")
             if not runs:
-                return jsonify({"error": "Not saved: " + "; ".join(errors)}), 502
-            return jsonify({"history": {"run_id": runs[0]["run_id"], "run_ids": [r["run_id"] for r in runs],
-                                        "runs": runs, "status": runs[0]["status"], "errors": errors}})
+                return {"error": "Not saved: " + "; ".join(errors)}, 502
+            return {"history": {"run_id": runs[0]["run_id"], "run_ids": [r["run_id"] for r in runs],
+                                "runs": runs, "status": runs[0]["status"], "errors": errors}}, 200
+        if len(combos) == 1:
+            data = dict(data, filters=dict(combos[0]))
     hist, status = _save_one(data)
     if status != 200:
-        return jsonify(hist), status
-    return jsonify({"history": hist})
+        return hist, status
+    return {"history": hist}, 200
 
 
 def _save_one(data: dict):
@@ -152,8 +179,13 @@ def runs():
     a = request.args
     try:
         first, last = hr.period_range(a.get("period") or "30d", a.get("from"), a.get("to"))
-        rows = hr.list_runs(first, last, a.get("site") or None, a.get("sensor") or None, a.get("sensor_id") or None,
-                            _kind_arg())
+        import json as _json
+        try:                                     # multi-select: sensors=[{"sensor", "id"}, ...]
+            sensors = _json.loads(a.get("sensors") or "null")
+        except ValueError:
+            sensors = None
+        rows = hr.list_runs(first, last, [x for x in a.getlist("site") if x] or None, a.get("sensor") or None,
+                            a.get("sensor_id") or None, _kind_arg(), sensors if isinstance(sensors, list) else None)
     except Exception as exc:
         return _read_error(exc)
     return jsonify({"runs": rows, "from": first.isoformat() if first else None,
@@ -198,9 +230,12 @@ def run_report(run_id: int):
     try:
         from app.services import cost_section          # Cost and savings figures section
         cost = cost_section.for_run(run_id, start, end)
-        files = [(rep["base_name"] + ".docx", cost_section.add_to_docx(build_docx(rep["markdown"], rep["chart_png"], heading), cost)),
+        from app.services import ai_anomaly             # AI anomaly score section
+        ai = ai_anomaly.for_run(run_id, start, end, table=rep["table"], value_column=run.get("value_column") or "")
+        files = [(rep["base_name"] + ".docx", ai_anomaly.add_to_docx(
+                     cost_section.add_to_docx(build_docx(rep["markdown"], rep["chart_png"], heading), cost), ai)),
                  (rep["base_name"] + ".xlsx", build_xlsx(rep["markdown"], rep["chart_png"], rep["table"], True, heading,
-                                                         cost=cost))]
+                                                         cost=cost, ai=ai))]
     except Exception as exc:
         return jsonify({"error": f"Could not build the report files: {exc}"}), 500
     s = load_ai_settings()

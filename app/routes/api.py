@@ -109,7 +109,21 @@ def upload():
     path = Config.UPLOAD_DIR / f"{token}{ext}"
     file.save(str(path))
     payload, status = upload_payload(path, file.filename)
+    if status == 200 and _is_leak_incident_file(payload.get("columns") or []):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        return jsonify({"error": f'"{file.filename}" is a water leak incident file (it has Incident - Start and '
+                                 "Status - Sensors columns, no column of numbers). Upload it on the WL Analysis tab: "
+                                 "it turns the incidents into daily leak minutes per sensor."}), 400
     return jsonify(payload), status
+
+
+def _is_leak_incident_file(columns) -> bool:
+    """A raw water leak incident export (services/water_leak.py), which only the WL Analysis tab can read."""
+    names = {"".join(ch for ch in str(c).lower() if ch.isalnum()) for c in columns}
+    return "incidentstart" in names and bool(names & {"statussensors", "statussensorgroups"})
 
 
 def upload_payload(path, filename: str):
@@ -293,17 +307,24 @@ def analyze():
 
     gaps, removed = _gaps_payload(timestamps, values, result, ext_params)
     history = _save_history(data, result, ext_params, chg_params, weights, gaps)
+    from app.services import ai_anomaly         # AI anomaly score of every row (page only: not saved anywhere)
+    ai_sc, ai_info = ai_anomaly.page_scores(data, result.table)
 
     if _is_large(result):       # many sensors: summary of each + the readings of one sensor
         from app.services import result_cache
         from app.services.data_loader import last_categories, reset_extras
         rid = result_cache.put(result.table, result.summary, last_extras(), last_categories(), gaps,
                                [_clean_record(r) for r in removed])
+        entry = result_cache.get(rid)
+        if entry is not None:
+            entry["ai"] = (ai_sc, ai_info)
         reset_extras()
         out = _view_payload(rid, 0)
     else:
-        out = {"summary": result.summary, "rows": _fast_records(result.table), "gaps": gaps,
-               "removed_rows": [_clean_record(r) for r in removed]}
+        out = {"summary": result.summary, "rows": ai_anomaly.add_to_rows(_fast_records(result.table), ai_sc),
+               "gaps": gaps, "removed_rows": [_clean_record(r) for r in removed]}
+        if ai_info is not None:
+            out["ai"] = ai_info
     if history is not None:
         out["history"] = history
     return jsonify(out)
@@ -325,6 +346,10 @@ def _view_payload(rid: str, k: int) -> dict:
         raise DataLoadError("These results are no longer in memory. Please run the analysis again.")
     table, extras, summary, gaps, removed = result_cache.view_parts(entry, k)
     rows = _fast_records(table)
+    ai_sc, ai_info = entry.get("ai") or (None, None)
+    if ai_sc is not None:                       # AI anomaly score of this sensor's rows
+        from app.services import ai_anomaly
+        ai_anomaly.add_to_rows(rows, ai_sc, entry["blocks"][k][0])
     for name, vals in extras.items():          # Site / SensorID / Day/Night columns of the listing
         for row, v in zip(rows, vals):
             row[name] = v
@@ -336,6 +361,7 @@ def _view_payload(rid: str, k: int) -> dict:
             "info_columns": [c for c in extras if c not in cats],
             "listing_columns": list(extras),
             "reference_column": next((c for c in extras if _dl_is_reference(c)), None),
+            **({"ai": ai_info} if ai_info is not None else {}),
             "large": {"result_id": rid, "index": k, "count": len(sensors),
                       "total_rows": int(len(entry["table"])), "overall": overall, "sensors": sensors}}
 
@@ -354,7 +380,7 @@ def analyze_view():
 
 
 def _save_history(data, result, ext_params, chg_params, weights, gaps):
-    """Report history database (SQL Server) - only when [history] enabled = true."""
+    """Report history database - only when [history] enabled = true."""
     try:
         path = _resolve_path(data.get("token", ""))
         if not path:
@@ -448,11 +474,14 @@ def report_files():
                                             value_column=value_column, source_filename=filename)
         from app.services import cost_section
         cost = cost_section.for_analysis(data, result.table)        # Cost and savings figures section
+        from app.services import ai_anomaly
+        ai = ai_anomaly.for_analysis(data, result.table)            # AI anomaly score section
         files = []
         if fmt in ("docx", "both"):
-            files.append((base + ".docx", cost_section.add_to_docx(build_docx(markdown, chart, heading), cost)))
+            files.append((base + ".docx", ai_anomaly.add_to_docx(
+                cost_section.add_to_docx(build_docx(markdown, chart, heading), cost), ai)))
         if fmt in ("xlsx", "both"):
-            files.append((base + ".xlsx", build_xlsx(markdown, chart, result.table, include_data, heading, cost=cost)))
+            files.append((base + ".xlsx", build_xlsx(markdown, chart, result.table, include_data, heading, cost=cost, ai=ai)))
     except Exception as exc:
         return jsonify({"error": f"Could not build the report files: {exc}"}), 500
 
@@ -650,6 +679,8 @@ def due_diligence_report():
                                             value_column=value_column, chart_png=chart)
         from app.services import cost_section
         blob = cost_section.add_to_docx(blob, cost_section.for_analysis(data, result.table))
+        from app.services import ai_anomaly                 # AI anomaly score section
+        blob = ai_anomaly.add_to_docx(blob, ai_anomaly.for_analysis(data, result.table))
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": f"Could not build the due diligence report: {exc}"}), 500
 
@@ -691,6 +722,8 @@ def evaluation_report():
                                          location=location, units=units, source_name=filename, value_column=value_column)
         from app.services import cost_section
         blob = cost_section.add_to_docx(blob, cost_section.for_analysis(data, result.table))
+        from app.services import ai_anomaly                 # AI anomaly score section
+        blob = ai_anomaly.add_to_docx(blob, ai_anomaly.for_analysis(data, result.table))
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": f"Could not build the evaluation report: {exc}"}), 500
     s = load_ai_settings()
@@ -775,6 +808,8 @@ def insights_report():
                                    value_column=value_column, qa=qa, series_chart=series_chart, series=series)
         from app.services import cost_section
         blob = cost_section.add_to_docx(blob, cost_section.for_analysis(data, result.table))
+        from app.services import ai_anomaly                 # AI anomaly score section
+        blob = ai_anomaly.add_to_docx(blob, ai_anomaly.for_analysis(data, result.table))
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": f"Could not build the trends report: {exc}"}), 500
     ts = pd.to_datetime(result.table["Timestamp"], errors="coerce").dropna()

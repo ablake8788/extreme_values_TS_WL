@@ -112,6 +112,7 @@
       <div><label for="frequencyWindow">Frequency window</label><input type="number" id="frequencyWindow" value="{{ defaults.FREQUENCY_WINDOW }}" min="1"></div>
       <div><label for="frequencyMinCount">Min recurrences to be material</label><input type="number" id="frequencyMinCount" value="{{ defaults.FREQUENCY_MIN_COUNT }}" min="1"></div>
       <div><label for="maxGapMinutes">Max time gap (min) — remove reading if longer</label><input type="number" id="maxGapMinutes" value="{% if wl %}0{% else %}{{ '%g' % defaults.MAX_GAP_MINUTES }}{% endif %}" min="0" step="1" title="If a reading comes more than this many minutes after the previous reading, it is removed: not in any calculation (baseline, Extreme, persistence, change, score) and not in the results or reports. The next reading is checked against its own previous reading. 0 = off."></div>
+      <div><label for="aiScore">AI anomaly score (page and reports)</label><select id="aiScore" title="Machine-learning score (Isolation Forest) from 0 (ordinary) to 1 (very unusual) for every reading: an AI score column and red diamonds on the chart, and an AI anomaly score section in every report. A second opinion next to the rules; settings in config.ini [ai_anomaly]."><option value="1" selected>On</option><option value="0">Off</option></select></div>
     </div>
 
     <details>
@@ -142,7 +143,7 @@
       <table id="resultsTable">
         <thead><tr>
           <th>Timestamp</th><th>Value</th><th>Z</th><th>State</th>
-          <th>Persistence</th><th>Extreme</th><th>Abnormal Change</th><th>Materiality</th>
+          <th>Persistence</th><th>Extreme</th><th>Abnormal Change</th><th>Materiality</th><th title="AI anomaly score: 0 ordinary - 1 very unusual (red = flagged)">AI score</th>
         </tr></thead>
         <tbody></tbody>
       </table>
@@ -168,7 +169,8 @@
 <script src="{{ asset('js/email.js') }}"></script>
 {% if wl %}<script src="{{ asset('js/wl_mode.js') }}"></script>
 <script src="{{ asset('js/wl_utility.js') }}" defer></script>
-{% endif %}<script src="{{ asset('js/app.js') }}"></script>
+{% endif %}<script src="{{ asset('js/multi_select.js') }}"></script>
+<script src="{{ asset('js/app.js') }}"></script>
 <script src="{{ asset('js/series_filter.js') }}"></script>
   <script src="{{ asset('js/xlsx_export.js') }}"></script>
   <script src="{{ asset('js/ai_report.js') }}"></script>

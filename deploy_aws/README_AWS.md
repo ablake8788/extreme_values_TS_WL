@@ -1,10 +1,10 @@
-# Extreme & Change Analytics Lab on AWS (Linux + Microsoft SQL Server)
+# Extreme & Change Analytics Lab on AWS (Linux + history database)
 
 The app runs on Linux (Ubuntu 24.04) on an EC2 server. The report history database stays on
-Microsoft SQL Server, using Amazon RDS for SQL Server (AWS runs SQL Server for you: patches, backups).
+Amazon RDS, a managed database service (AWS runs the database server for you: patches, backups).
 
 ```
- your PC ──ssh/scp──►  EC2  Ubuntu 24.04                          RDS  SQL Server
+ your PC ──ssh/scp──►  EC2  Ubuntu 24.04                          RDS  database
  (4_deploy_to_aws.ps1)   nginx :80/:443 ──► app (waitress :5300) ──1433──►  PBI_Projects
  users ──https──►        app.titaniumanalyses.com                   (private, not on the internet)
 ```
@@ -19,7 +19,7 @@ Files in this folder:
 | `config.local.aws.example` | template | the server's private settings (`[history]` for RDS) |
 
 You type no passwords into these scripts. The EC2 key file (`.pem`) signs you in. Passwords
-for the app, SQL Server and email are only in `config.local.ini` on the server.
+for the app, the database server and email are only in `config.local.ini` on the server.
 
 ---
 
@@ -41,19 +41,19 @@ EC2 → **Launch instance**:
 Then EC2 → **Elastic IPs** → Allocate → **Associate** it with `tal-app`. This fixed address is the
 `-Server` value below and the address your domain will point to.
 
-### 2. RDS for SQL Server (the history database)
+### 2. Amazon RDS database (the history database)
 RDS → **Create database** → Standard create:
-- **Engine:** Microsoft SQL Server, **license included**
+- **Engine:** the same database engine as the Windows server, **license included**
 - **Edition:**
   - **Express**: free licence, but at most **10 GB per database**. Check the size first:
     on the Windows server run `USE PBI_Projects; EXEC sp_spaceused;`
   - **Standard**: no size limit, but higher cost.
-- **Version:** the **same or newer** than the Windows SQL Server (`SELECT @@VERSION;`).
+- **Version:** the **same or newer** than the Windows database server (`SELECT @@VERSION;`).
   A backup cannot be restored on an older version.
 - **Instance:** `db.t3.small` or larger; storage 20 GB+ gp3
 - **Master username:** `admin` (choose a password; keep it in your password manager)
 - **Connectivity:** same VPC as `tal-app`; **Public access: No**; new security group `tal-db-sg`
-- After it is created, edit `tal-db-sg` → inbound **MSSQL (1433)**, source = security group **`tal-app-sg`**
+- After it is created, edit `tal-db-sg` → inbound **TCP port 1433**, source = security group **`tal-app-sg`**
   (only the app server can reach the database).
 - Copy the **Endpoint** (for example `tal-db.abc123.us-east-1.rds.amazonaws.com`).
 
@@ -74,7 +74,7 @@ service and the firewall. You can run it again safely.
 
 ## C. Move the database PBI_Projects to RDS (once)
 
-**1. Back up on the Windows server (SSMS):**
+**1. Back up on the Windows server (database tool):**
 ```sql
 BACKUP DATABASE PBI_Projects TO DISK = 'C:\download\PBI_Projects_move.bak' WITH COMPRESSION, CHECKSUM, INIT;
 ```
@@ -83,7 +83,7 @@ BACKUP DATABASE PBI_Projects TO DISK = 'C:\download\PBI_Projects_move.bak' WITH 
 then upload `PBI_Projects_move.bak`.
 
 **3. Allow RDS to read it (once).** RDS → **Option groups** → Create:
-- engine = your SQL Server edition and version
+- engine = your database edition and version
 - **Add option** `SQLSERVER_BACKUP_RESTORE` → *Create a new IAM role* → choose the S3 bucket
 - RDS → your database → **Modify** → Option group = the new one → Apply immediately
 
@@ -107,7 +107,7 @@ It never needs `admin`.
 *Starting fresh instead?* Create an empty database on RDS and run the scripts in
 `database\tables` and `database\sql` (as when you rebuilt it on Windows) in place of steps 1–4.
 
-**Anything else using PBI_Projects** (Power BI refreshes, other reports) must be pointed at the RDS
+**Anything else using PBI_Projects** (report refreshes, other reports) must be pointed at the RDS
 endpoint too, or keep the Windows copy for them.
 
 ---

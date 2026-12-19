@@ -339,6 +339,12 @@ def measure_current(body: dict, kind: str, start=None, end=None) -> dict:
     except Exception as exc:
         cost = {"error": str(exc)}
     cost_s = _secs(t0)
+    ai = {}
+    try:                                    # AI anomaly score (services/ai_anomaly.py)
+        from app.services import ai_anomaly
+        ai = ai_anomaly.summary_row(ai_anomaly.analyze(table, kind)) if ai_anomaly.wanted(body) else {}
+    except Exception as exc:  # noqa: BLE001
+        ai = {"error": str(exc)}
     meta = _file_meta(path, body.get("filters"))
     wl = {}
     if kind == "wl":
@@ -362,7 +368,7 @@ def measure_current(body: dict, kind: str, start=None, end=None) -> dict:
         "recalc": {"ok": ok, "total": total, "series": checked},
         "detection": detection(table, blocks),
         "response_mb": _current_response_mb(result, blocks),
-        "cost": _cost_short(cost), "wl": wl,
+        "cost": _cost_short(cost), "wl": wl, "ai": ai,
     }
 
 
@@ -448,6 +454,8 @@ def measure_runs(run_ids: list, start=None, end=None) -> list[dict]:
         except Exception:
             pass
         g["_tables"].append(t)
+        g.setdefault("_ai_labels", []).append((len(t), " - ".join(str(x) for x in (
+            info.get("SiteName"), info.get("SensorExternalId") or info.get("ChannelName")) if x) or f"Run {rid}"))
         g["response_mb"] += _response_mb(t)
         t0 = time.perf_counter()
         try:
@@ -469,8 +477,14 @@ def measure_runs(run_ids: list, start=None, end=None) -> list[dict]:
                 blocks.append((at, at + len(t), "", None))
                 at += len(t)
             g["detection"] = detection(big, blocks)
+            try:                            # AI anomaly score over all the runs of this kind
+                from app.services import ai_anomaly
+                g["ai"] = ai_anomaly.summary_row(ai_anomaly.analyze(big, kind, labels=g.get("_ai_labels")))
+            except Exception as exc:  # noqa: BLE001
+                g["ai"] = {"error": str(exc)}
         else:
             g["detection"] = {}
+        g.pop("_ai_labels", None)
         costs = g.pop("_costs")
         g["cost"] = _sum_costs(costs, kind)
         wl = g.pop("_wl")
@@ -904,6 +918,7 @@ def build_summary(sources: list, *, start=None, end=None, description: str = "",
         "accuracy": {"ok": rc_ok, "total": rc_tot, "series": rc_series}, "detection_rows": det_rows,
         "detection_notes": det_notes, "cost_rows": cost_rows, "cost_notes": cost_notes, "cost_benchmarks": bench,
         "cost_history": cost_history, "cost_basis": cost_basis,
+        "ai_anomaly": [dict(s_["ai"], case=s_["label"]) for s_ in sources if s_.get("ai")],
         "rates": dict(rd), "security": checks, "recommendations": recommendations, "limits": LIMITS,
         "references": [{"title": a, "url": b, "source": c} for a, b, c in REFERENCES], "sections": sections,
         "ratings": {x["area"]: x["rating"] for x in score},

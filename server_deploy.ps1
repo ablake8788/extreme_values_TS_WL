@@ -270,7 +270,7 @@ if ($NoDbUpgrade) {
         }
         if ($dbCode -eq 2) { Info "history is switched off on this server - nothing changed in the database" }
         elseif ($dbCode -ne 0) {
-            $dbNote = "The history database was not fully upgraded (see step 4). The app runs without it; in SSMS as an administrator run $AppDir\database\reports\05_cost_results_v1_4.sql (and 04_summary_reports_v1_3.sql if ta.SummaryReport is missing)."
+            $dbNote = "The history database was not fully upgraded (see step 4). The app runs without it; in the database tool as an administrator run $AppDir\database\reports\05_cost_results_v1_4.sql (and 04_summary_reports_v1_3.sql if ta.SummaryReport is missing)."
             Bad "database upgrade did not finish (checked as $env:USERNAME)"
         }
     }

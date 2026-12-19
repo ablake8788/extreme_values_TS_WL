@@ -50,8 +50,8 @@ Demo walkthrough
    a unit to see its sensors; the table lists the repeat leakers.
 4. Cost & savings: change the rates. The calculation steps, the counting rules
    table and the recommendations are calculated again at once.
-5. History & Power BI: the saved runs of the year and the cost by month that
-   Power BI reads from ta.vw_CostBySiteMonth.
+5. History & reporting: the saved runs of the year and the cost by month that
+   Reporting tools read from ta.vw_CostBySiteMonth.
 6. TS & WL Summary: the management report from the same numbers.
    Print it or save it as a PDF.
 7. Sample report: a real Analytics TS & WL Summary produced by the app

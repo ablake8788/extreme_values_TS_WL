@@ -1,4 +1,4 @@
-"""History database: every analysis (and its report) is saved - against a fake SQL Server."""
+"""History database: every analysis (and its report) is saved - against a fake database server."""
 import io
 import json
 
@@ -182,7 +182,7 @@ def test_switched_off_does_nothing(monkeypatch):
 
 def test_database_down_does_not_break_the_analysis(db, monkeypatch):
     def down(settings):
-        raise RuntimeError("Could not connect to SQL Server: login timeout")
+        raise RuntimeError("Could not connect to the history database: login timeout")
     monkeypatch.setattr(hw, "_connect", down)
     c = _client()
     up = _upload(c)

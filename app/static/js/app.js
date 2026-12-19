@@ -90,6 +90,16 @@ $('sheetSelect')?.addEventListener('change', async () => {
   populateColumns(data.columns);
 });
 
+// the ticked Value columns (multi-select, at least one)
+function valueColumns() {
+  const sel = $('valueColumn');
+  const v = window.TAL_multi ? window.TAL_multi.values(sel) : [sel.value];
+  return v.length ? v : [sel.value];
+}
+document.addEventListener('DOMContentLoaded', () => {
+  if (window.TAL_multi && $('valueColumn')) window.TAL_multi.enhance($('valueColumn'), { min: 1 });
+});
+
 function populateColumns(columns) {
   const tsSel = $('timestampColumn');
   const valSel = $('valueColumn');
@@ -110,7 +120,7 @@ $('analyzeBtn').onclick = async () => {
     token: currentToken,
     sheet: $('sheetSelect')?.value || '',
     timestamp_column: $('timestampColumn').value,
-    value_column: $('valueColumn').value,
+    value_column: valueColumns().join(' + '),     // several ticked: "AHU 1 [F] + AHU 2 [F]" (one series each)
     baseline_method: $('baselineMethod').value,
     window: $('window').value,
     ewma_alpha: $('ewmaAlpha').value,
@@ -131,6 +141,7 @@ $('analyzeBtn').onclick = async () => {
     w_magnitude: $('wMagnitude').value,
     w_duration: $('wDuration').value,
     w_frequency: $('wFrequency').value,
+    ai_score: $('aiScore') ? $('aiScore').value : '1',   // AI anomaly score on the page and in the reports
   };
   $('analyzeStatus').textContent = 'Running analysis...';
   lastAnalyzePayload = payload;
@@ -148,6 +159,13 @@ $('analyzeBtn').onclick = async () => {
     $('analyzeStatus').textContent = e.message;
   }
 };
+
+// AI anomaly score cell: the score, bold red when the AI model flagged the reading
+function aiCell(r) {
+  if (r.AIAnomalyScore === undefined || r.AIAnomalyScore === null) return '';
+  const v = Number(r.AIAnomalyScore).toFixed(2);
+  return r.AIAnomalyFlag ? `<b style="color:#b91c1c" title="Flagged by the AI model">${v}</b>` : v;
+}
 
 function badgeFor(state) {
   if (state === 'Confirmed/Materialized Shift') return `<span class="badge badge-confirmed">${state}</span>`;
@@ -184,6 +202,8 @@ function renderResults(data, isView) {
     ['Material changes', s.material_change_periods],
   ];
   if (s.skipped_readings !== undefined) items.push(['Removed (time gap > ' + s.max_gap_minutes + ' min)', s.skipped_readings]);
+  if (data.ai) items.push(data.ai.error ? ['AI anomaly score', 'n/a'] :
+    [`AI flagged (score ≥ ${Number(data.ai.threshold).toFixed(2)})`, data.ai.flagged]);
   $('summaryGrid').innerHTML = items.map(([label, value]) =>
     `<div class="summary-item"><div class="label">${label}</div><div class="value">${value == null ? 'NA' : value}</div></div>`
   ).join('') + (s.max_gap_note && s.max_gap_note !== 'Max time gap is off.' && !largeResult
@@ -204,6 +224,7 @@ function renderResults(data, isView) {
     <td>${r.ExtremeFlag ? 'Yes' : ''}</td>
     <td>${r.AbnormalChangeFlag ? 'Yes' : ''}</td>
     <td>${fmt(r.MaterialityScore)}</td>
+    <td>${aiCell(r)}</td>
   </tr>`).join('');
   const note = $('resultsTableNote');
   if (note) note.textContent = shown.length < rows.length
@@ -305,7 +326,7 @@ async function showSensor(k) {
 }
 window.TAL_showSensor = showSensor;
 
-// History database (SQL Server). [history] enabled = true shows a "Save to history" button
+// History database. [history] enabled = true shows a "Save to history" button
 // after each analysis (auto_save = true saves every analysis without clicking).
 window.TAL_HISTORY_STATUS = { enabled: false, auto_save: false };
 window.TAL_HISTORY_RUN_ID = null;       // run id of the analysis on screen, once saved
@@ -322,7 +343,7 @@ function historyBody(h) {
   if (h && h.error) return `<span style="color:#c62828">Not saved: ${histEsc(String(h.error).replace(/^(Not saved:\s*)+/, ''))}</span> ` +
                            `<button type="button" class="hist-save" onclick="saveAnalysisToHistory().catch(() => {})">Try again</button>`;
   return `<button type="button" class="hist-save" onclick="saveAnalysisToHistory().catch(() => {})">Save to history</button>` +
-         ` <span style="color:var(--muted,#5d6975);font-weight:400">Not saved yet - saves this analysis (file, settings, results) to SQL Server</span>`;
+         ` <span style="color:var(--muted,#5d6975);font-weight:400">Not saved yet - saves this analysis (file, settings, results) to the history database</span>`;
 }
 
 function historyNote(h) {
@@ -399,6 +420,9 @@ function drawChart(rows, series, refCol) {
         ...valueSets(values, pointColors, series, rows.length),
         { label: 'Upper limit', data: upper, borderColor: '#c0392b55', borderDash: [5, 4], pointRadius: 0, borderWidth: 1.3 },
         { label: 'Lower limit', data: lower, borderColor: '#c0392b55', borderDash: [5, 4], pointRadius: 0, borderWidth: 1.3 },
+        ...(rows.some((r) => r.AIAnomalyFlag) ? [{ label: 'AI flagged', data: rows.map((r) => (r.AIAnomalyFlag ? r.Value : null)),
+          showLine: false, pointStyle: 'rectRot', pointRadius: 6, pointHoverRadius: 8, borderWidth: 1.5,
+          borderColor: '#7f1d1d', backgroundColor: '#dc2626' }] : []),
         ...(refCol ? [{ label: refCol, data: rows.map((r) => (r[refCol] === null || r[refCol] === undefined || r[refCol] === '' ? null : Number(r[refCol]))),
           borderColor: REFERENCE_COLOR, backgroundColor: 'transparent', pointRadius: 0, borderWidth: 2, tension: 0.15, spanGaps: 8 }] : []),
       ],

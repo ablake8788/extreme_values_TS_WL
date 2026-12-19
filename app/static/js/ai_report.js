@@ -284,7 +284,7 @@
     status(parts.join('<br>'), b.source === 'openai' ? 'ok' : undefined);
   }
 
-  // "Save to history": stores the report (and, if not saved yet, its analysis) in the SQL Server history
+  // "Save to history": stores the report (and, if not saved yet, its analysis) in the history database
   function addHistoryButton(row, r, b) {
     const hs = window.TAL_HISTORY_STATUS || {};
     if (!hs.enabled || b.scope === 'file') return;

@@ -11,7 +11,7 @@
  *   2. Download                    GET /api/wl/export/<token>: the readings WL Analysis builds
  *                                  (one per sensor and hour / day / week) or the incident list
  *                                  (one row per sensor and incident), as Excel or CSV - for Excel,
- *                                  Power BI or another tool
+ *                                  another reporting tool
  * Loaded on /wl only; does nothing on the other views.
  */
 (function () {
@@ -69,7 +69,7 @@
     panel.innerHTML = `
       <h2>Check a water leak file</h2>
       <p class="muted" style="margin:0 0 10px">Before WL Analysis: check a file in the water leak template (for example the converter's result)
-        and download its readings or incident list for Excel or Power BI.</p>
+        and download its readings or incident list for Excel or another reporting tool.</p>
       <div class="wu-step">
         <h3>1. Check the file</h3>
         <p class="muted" style="margin:0 0 8px">A file in the water leak template (.xlsx or .csv): Incident - Start, Incident - End,
@@ -79,7 +79,7 @@
         <div data-wu="result"></div>
       </div>
       <div class="wu-step" data-wu="s2" aria-disabled="true">
-        <h3>2. Download for Excel, Power BI or another tool</h3>
+        <h3>2. Download for Excel or another reporting tool</h3>
         <div class="wu-row">
           <label>Readings time step<select data-wu="step"><option value="hour">Hour</option><option value="day" selected>Day</option><option value="week">Week</option></select></label>
           <label>Format<select data-wu="fmt"><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV (.csv)</option></select></label>

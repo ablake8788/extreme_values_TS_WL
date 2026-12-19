@@ -1,7 +1,7 @@
 /* ============================================================================
    05_cost_results_v1_4.sql
    Cost and savings of every saved run, in the history database (PBI_Projects),
-   for SQL and Power BI ("total savings per site per month"):
+   for reporting ("total savings per site per month"):
 
      ta.CostResult              one row per saved run (PeriodType 'Run') and one per
                                 month of the run (PeriodType 'Month'): incidents, leak
@@ -19,7 +19,7 @@
    Each step is its own batch and PRINTs what it did. Safe to run again.
    Needs the history schema first (titanium_analytics_history.sql or
    database\reports\00_full_database_build.sql).
-   Run in SSMS (connected to the SQL Server of [history] in config.local.ini): F5
+   Run in the database tool (connected to the database server of [history] in config.local.ini): F5
    ============================================================================ */
 USE PBI_Projects;
 GO
@@ -37,7 +37,7 @@ BEGIN
         PeriodType       VARCHAR(10)     NOT NULL,             -- 'Run' (the whole run) | 'Month'
         PeriodStart      DATE            NOT NULL,             -- first day with data (Month: in that month)
         PeriodEnd        DATE            NOT NULL,             -- last day with data
-        MonthStart       DATE            NULL,                 -- Month rows: the 1st of the month (for Power BI)
+        MonthStart       DATE            NULL,                 -- Month rows: the 1st of the month (for reporting)
         Kind             CHAR(2)         NOT NULL,             -- 'TS' (time series) | 'WL' (water leak)
         Days             DECIMAL(9,2)    NULL,                 -- days covered by the data (Run rows)
         Sensors          INT             NULL,

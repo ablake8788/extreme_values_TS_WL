@@ -1,9 +1,9 @@
 """
 history_writer.py - saves every analysis ("scenario") and report to the report
-history database (SQL Server, schema database/tables/titanium_analytics_history.sql).
+history database (schema database/tables/titanium_analytics_history.sql).
 
 Switched on by [history] enabled = true (config.local.ini). It never breaks the
-app: if SQL Server is unreachable the analysis / report still works and only a
+app: if the history database is unreachable the analysis / report still works and only a
 warning is logged (and returned as "history": {"error": ...}).
 
   upload / Live load  -> remember(): file name, Live site/point next to the upload
@@ -133,7 +133,7 @@ def _json_default(o):
 
 
 def _clean(obj):
-    """NaN / inf -> null: SQL Server's ISJSON() rejects NaN."""
+    """NaN / inf -> null: the database's ISJSON() rejects NaN."""
     if isinstance(obj, dict):
         return {str(k): _clean(v) for k, v in obj.items()}
     if isinstance(obj, (list, tuple, set, np.ndarray)):
@@ -462,8 +462,8 @@ def save_analysis(path, data: dict, result, ext_params, chg_params, weights, gap
         return None
     from app.services.data_loader import last_series_groups
     if len(set(last_series_groups() or [])) > 1:
-        return {"error": "All sites is chosen at step 2 - choose one site to save it to history "
-                         "(each site is saved as its own run)."}
+        return {"error": "Several sites / sensors or value columns are chosen at step 2 - click Save to history "
+                         "to save each of them as its own run."}
     path = Path(path)
     try:
         origin = recall(path)
@@ -590,7 +590,7 @@ def _run_job_inner(job: _Job) -> bool:
             step = "time gaps"
             _load_gaps(cur, job)
             cn.commit()
-        try:                                       # cost and savings rows for SQL / Power BI (ta.CostResult)
+        try:                                       # cost and savings rows for reporting (ta.CostResult)
             from app.services import cost_results
             if cost_results.save(cur, job.run_id, cost_results.from_job(job), cost_results._build()):
                 cn.commit()

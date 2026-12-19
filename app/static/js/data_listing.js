@@ -20,7 +20,7 @@
   const EXTREME_STATES = new Set(['Extreme triggered', 'Extreme/elevated', 'Persistent', 'Confirmed/Materialized Shift']);
   const CAT_ICONS = { day: '\u2600', night: '\u263E' };
 
-  const S = { rows: [], cats: [], filtered: [], page: 0, pageSize: 100, catFilter: {}, stateFilter: 'all' };
+  const S = { rows: [], cats: [], filtered: [], page: 0, pageSize: 100, catFilter: {}, stateFilter: ['all'] };   // State: several ticked
   let root, origWrap;
 
   const $q = (sel) => root.querySelector(sel);
@@ -128,7 +128,11 @@
     $q('[data-dl=next]').onclick = () => goPage(S.page + 1);
     $q('[data-dl=last]').onclick = () => goPage(pageCount() - 1);
     $q('[data-dl=page]').onchange = (e) => goPage(Number(e.target.value) - 1);
-    $q('[data-dl=state]').onchange = (e) => { S.stateFilter = e.target.value; applyFilters(); };
+    if (window.TAL_multi) window.TAL_multi.enhance($q('[data-dl=state]'), { all: 'all' });
+    $q('[data-dl=state]').onchange = (e) => {
+      S.stateFilter = window.TAL_multi ? window.TAL_multi.values(e.target) : [e.target.value];
+      applyFilters();
+    };
     $q('[data-dl=go]').onclick = findDate;
     $q('[data-dl=find]').onkeydown = (e) => { if (e.key === 'Enter') findDate(); };
     $q('[data-dl=csv]').onclick = () => exportCsv(false);
@@ -187,8 +191,10 @@
     const sel = $q('[data-dl=state]');
     sel.innerHTML = `<option value="all">All states</option><option value="extremes">Extremes only</option>` +
       states.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
-    sel.value = S.stateFilter;
-    if (sel.value !== S.stateFilter) { S.stateFilter = 'all'; sel.value = 'all'; }
+    const have = [...sel.options].map((o) => o.value);
+    S.stateFilter = S.stateFilter.filter((v) => have.includes(v));
+    if (!S.stateFilter.length) S.stateFilter = ['all'];
+    [...sel.options].forEach((o) => { o.selected = S.stateFilter.includes(o.value); });
   }
 
   function applyFilters() {
@@ -200,8 +206,8 @@
         const f = S.catFilter[c];
         if (f && f !== 'All' && r[c] !== f) { ok = false; break; }
       }
-      if (ok && S.stateFilter === 'extremes') ok = isExtreme(r);
-      else if (ok && S.stateFilter !== 'all') ok = r.State === S.stateFilter;
+      if (ok && !S.stateFilter.includes('all'))
+        ok = (S.stateFilter.includes('extremes') && isExtreme(r)) || S.stateFilter.includes(r.State);
       if (ok) S.filtered.push(i);
     }
     S.page = 0;
@@ -227,6 +233,8 @@
     if (have('ExtremeFlag')) cols.push(['ExtremeFlag', 'Extreme', (r) => (truthy(r.ExtremeFlag) ? 'Yes' : ''), '']);
     if (have('AbnormalChangeFlag')) cols.push(['AbnormalChangeFlag', 'Abnormal change', (r) => (truthy(r.AbnormalChangeFlag) ? 'Yes' : ''), '']);
     if (have('MaterialityScore')) cols.push(['MaterialityScore', 'Materiality', (r) => fmt(r.MaterialityScore), 'num']);
+    if (have('AIAnomalyScore')) cols.push(['AIAnomalyScore', 'AI score', (r) => (r.AIAnomalyScore == null ? ''
+      : (truthy(r.AIAnomalyFlag) ? `<b style="color:#b91c1c" title="Flagged by the AI model">${fmt(r.AIAnomalyScore, 2)}</b>` : fmt(r.AIAnomalyScore, 2))), 'num']);
     return cols;
   }
 
@@ -303,7 +311,7 @@
           .forEach((x) => x.classList.toggle('on', x.dataset.val === b.dataset.catVal));
         const sel = $q('[data-dl=state]');
         sel.value = b.dataset.state;
-        S.stateFilter = sel.value === b.dataset.state ? b.dataset.state : 'all';
+        S.stateFilter = sel.value === b.dataset.state ? [b.dataset.state] : ['all'];
         applyFilters();
         $q('.dl-wrap').scrollIntoView({ block: 'nearest' });
       };

@@ -108,11 +108,11 @@ scene('', () => `
 
 // ================================================================ 2. We combine
 const COMB = [['ts', 'Extreme value detection', '#2f6fed'], ['shift', 'Change detection', '#0f766e'], ['sun', 'Weather adjustment', '#d9861c'],
-              ['drop', 'Water leak analytics', '#2f6fed'], ['cost', 'Cost &amp; savings', '#1e8e4f'], ['db', 'History &amp; Power BI', '#5b6875']];
+              ['drop', 'Water leak analytics', '#2f6fed'], ['cost', 'Cost &amp; savings', '#1e8e4f'], ['db', 'History &amp; reporting', '#5b6875']];
 scene('What we do', () => `
   <div class="a" id="h" style="position:absolute;left:96px;top:200px"><h2>We combine</h2></div>
   <div style="position:absolute;left:96px;top:300px;width:820px">${COMB.map((c, i) => `<div class="a li" style="display:flex;gap:18px;align-items:center;font-size:34px;font-weight:600;margin:0 0 14px;padding:8px 22px 8px 14px;border-radius:16px;color:#142033;width:fit-content"><span style="color:${c[2]}">${ic(c[0], 34, c[2])}</span>${c[1]}</div>`).join('')}</div>
-  <div class="a" id="f" style="position:absolute;left:96px;top:820px;width:780px;font-size:27px;color:#2b3843;line-height:1.5;border-top:1.5px solid #d5dde8;padding-top:24px">in one application, with Word and Excel reports for management and a SQL Server history.</div>
+  <div class="a" id="f" style="position:absolute;left:96px;top:820px;width:780px;font-size:27px;color:#2b3843;line-height:1.5;border-top:1.5px solid #d5dde8;padding-top:24px">in one application, with Word and Excel reports for management and a history database.</div>
   <svg id="orb" style="position:absolute;left:1000px;top:170px" width="820" height="760" viewBox="0 0 820 760">
     <circle cx="410" cy="380" r="290" fill="none" stroke="#c9d6ea" stroke-width="2" stroke-dasharray="3 9"/>
     <circle cx="410" cy="380" r="200" fill="#e9f0fe"/>
@@ -332,12 +332,12 @@ scene('Cost &amp; savings · calculation basis', () => `
     qa('.rr').forEach((el, i) => { show(el, out(P(t, 2.2 + i * 0.4, 0.5)), 0, 24); const g = ease(P(t, 2.4 + i * 0.4, 0.5)), sh = ease(P(t, 3.0 + i * 0.4, 1.1)); el.querySelector('i').style.width = (g * (100 + (RULES[i].perYear / RMAX * 100 - 100) * sh)) + '%'; });
   });
 
-// ================================================================ 10. History & Power BI
+// ================================================================ 10. History & reporting
 const RUNS = TA.history(WL), MONTHS = WL.months, MMAX = Math.max(...MONTHS.map(m => m.cost));
-scene('History &amp; Power BI', () => `
-  <div class="a" id="h" style="position:absolute;left:96px;top:170px"><h2>Every run is saved. <span class="blue">Ready for Power BI.</span></h2></div>
+scene('History &amp; reporting', () => `
+  <div class="a" id="h" style="position:absolute;left:96px;top:170px"><h2>Every run is saved. <span class="blue">Ready for reporting.</span></h2></div>
   <div class="card a" id="c1" style="left:96px;top:300px;width:900px;height:680px;padding:36px 40px">
-    <div style="display:flex;gap:12px;align-items:center;font-size:24px;font-weight:700;margin-bottom:12px">${ic('db', 30, '#5b6875')}Saved runs · SQL Server</div>
+    <div style="display:flex;gap:12px;align-items:center;font-size:24px;font-weight:700;margin-bottom:12px">${ic('db', 30, '#5b6875')}Saved runs · History database</div>
     ${RUNS.map(r => `<div class="run" style="display:grid;grid-template-columns:90px 70px 1fr 160px;gap:14px;align-items:center;height:68px;border-bottom:1.5px solid #eef2f7;font-size:20px">
       <b>#${r.id}</b><span style="font-size:15px;font-weight:700;padding:4px 10px;border-radius:999px;text-align:center;background:${r.kind === 'WL' ? '#e8f0fe' : '#eef2f7'};color:${r.kind === 'WL' ? '#2159c9' : '#5d6975'}">${r.kind}</span>
       <span class="muted">${r.period}</span><b class="num" style="text-align:right">${r.kind === 'WL' ? usd(r.cost) : usd(TS.per_year / 4)}</b></div>`).join('')}</div>

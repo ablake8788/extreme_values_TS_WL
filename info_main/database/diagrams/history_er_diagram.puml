@@ -1,7 +1,7 @@
 @startuml history_er_diagram
 ' ============================================================================
 '  Report history database - Extreme & Change Analytics Lab
-'  SQL Server, database PBI_Projects, schemas ta (typed) and stg (staging)
+'  Database server, database PBI_Projects, schemas ta (typed) and stg (staging)
 '  Source: database\tables\titanium_analytics_history.sql (Version 1.1)
 '  Render: java -jar plantuml.jar history_er_diagram.puml   (built-in layout, no Graphviz needed)
 '          or paste into https://www.plantuml.com/plantuml or a PlantUML plugin

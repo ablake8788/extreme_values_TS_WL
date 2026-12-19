@@ -320,8 +320,8 @@
       ['Change detection (TS)', 'Action needed', 'b-bad', 'AHU-2 and CHW supply shifted up 3 to 4 °F on 2025-08-19 and stayed there.'],
       ['Water leaks (WL)', 'Action needed', 'b-bad', `${num(WL.events)} alerts; ${B.repeat_sensors} repeat leakers cause ${pct(B.repeat_per_year / (B.per_year || 1))} of the leak cost.`],
       ['Cost and savings', 'Action needed', 'b-bad', `${usd(B.per_year + TS.per_year)} a year as is; ${usd(B.savings_per_year + TS.savings_per_year)} could be saved.`],
-      ['Reliability and security', 'Good', 'b-ok', 'Runs on the owner\'s server; history in SQL Server with Windows sign-in.'],
-      ['Reporting and history', 'Good', 'b-ok', 'Eight saved runs this year; cost by month published for Power BI.'],
+      ['Reliability and security', 'Good', 'b-ok', 'Runs on the owner\'s server; history database with Windows sign-in.'],
+      ['Reporting and history', 'Good', 'b-ok', 'Eight saved runs this year; cost by month published for reporting.'],
     ];
     const act = areas.filter(a => a[1] !== 'Good').length;
     $('#paper').innerHTML = `<div class="rh"><span class="row" style="gap:8px"><span style="width:26px;display:inline-block">${MARK('mp')}</span><b style="color:#142033">Titanium Analytics</b></span><span>Analytics TS &amp; WL Summary · ${TA.SITE.customer}, ${TA.SITE.site} · 2025</span></div>

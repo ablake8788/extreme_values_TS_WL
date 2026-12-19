@@ -11,7 +11,7 @@
 
    Each step is its own batch and PRINTs what it did. Safe to run again.
    Needs the history schema (titanium_analytics_history.sql) first.
-   Run in SSMS (connected to the SQL Server of [history] in config.local.ini):
+   Run in the database tool (connected to the database server of [history] in config.local.ini):
        File > Open > this file > Execute (F5)
    ============================================================================ */
 USE PBI_Projects;

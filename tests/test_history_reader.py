@@ -1,5 +1,5 @@
 """History tab: saved runs are listed and their report & chart are rebuilt from the saved results
-(SQL Server is replaced by a stand-in that answers each query with rows like the real tables)."""
+(the database server is replaced by a stand-in that answers each query with rows like the real tables)."""
 import json
 from datetime import date, datetime
 
@@ -51,7 +51,8 @@ class FakeDb:
                    "FileName": "AHU1.xlsx", "ValueColumn": self.payload["value_column"], "BaselineMethod": "bollinger",
                    "Readings": len(self.rows), "FirstReading": self.rows[0]["Timestamp"], "LastReading": self.rows[-1]["Timestamp"],
                    "Extreme": sum(bool(r["ExtremeFlag"]) for r in self.rows), "Reports": 0}
-            a, b, site = p[1], p[3], p[5]
+            a, b = p[1], p[3]
+            site = p[4] if "si.SiteName IN" in sql else None
             ok = (a is None or run["RunAtUtc"] >= a) and (b is None or run["RunAtUtc"] < b) and site in (None, run["SiteName"])
             return [run] if ok else []
         if "GROUP BY YEAR(ReadingTime)" in sql:

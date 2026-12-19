@@ -1,6 +1,6 @@
 """
 db_upgrade.py - brings the history database (PBI_Projects) up to the version this build needs,
-so a deploy does not need SSMS.
+so a deploy does not need the database tool.
 
   check()            every object of the full image (database/reports/00_full_database_build.sql):
                      present or missing, and the database version
@@ -22,7 +22,7 @@ Administrator window's Windows user, not as the app's SYSTEM account).
 
 Versions 1.0 -> 1.2 are not upgraded here: their scripts change existing tables and
 procedures - run database\\tables\\02_upgrade_history_v1_1.sql / 03_upgrade_history_v1_2.sql
-and database\\tables\\titanium_analytics_history.sql in SSMS for such an old database.
+and database\\tables\\titanium_analytics_history.sql in the database tool for such an old database.
 """
 from __future__ import annotations
 
@@ -119,13 +119,13 @@ def check(cur, say=print) -> list[str]:
 
 def upgrade(cur, database: str, say=print) -> bool:
     if not _present(cur, "ta.AnalysisRun", "U"):
-        say("BAD  no history tables - build the database with database\\reports\\00_full_database_build.sql in SSMS")
+        say("BAD  no history tables - build the database with database\\reports\\00_full_database_build.sql in the database tool")
         return False
     old = [f"{t}.{c} ({v})" for t, c, v in BASE_COLUMNS if not _col(cur, t, c)]
     if old:
         say("BAD  the database is older than 1.2 (missing " + ", ".join(old) + ") - run "
             "database\\tables\\02_upgrade_history_v1_1.sql, 03_upgrade_history_v1_2.sql and "
-            "titanium_analytics_history.sql in SSMS first")
+            "titanium_analytics_history.sql in the database tool first")
         return False
     ok = True
     for version, rel, objs in UPGRADES:

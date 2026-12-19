@@ -1,6 +1,6 @@
 ﻿/* ============================================================================
    Titanium Analytics - Extreme & Change Analytics Lab
-   REPORT HISTORY DATABASE (Microsoft SQL Server 2016 or newer)
+   REPORT HISTORY DATABASE (database server version 2016 or newer)
 
    Keeps everything needed to recreate any report later:
 
@@ -43,7 +43,7 @@
      re-run the analysis ....... parameters in ta.AnalysisRun (+ readings)
      Word report ............... ta.Report.ReportContent (or regenerate from FactsJson)
 
-   Run this whole script once in SSMS or Azure Data Studio. It is safe to run
+   Run this whole script once in the database tool or Azure Data Studio. It is safe to run
    again: tables are created only if missing, new columns are added to
    existing tables (4b), views/procedures are replaced.
    ============================================================================ */

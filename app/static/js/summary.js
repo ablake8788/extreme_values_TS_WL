@@ -223,7 +223,7 @@
           <div data-su="runs"></div>
           <div class="su-btns" style="margin-top:8px">
             <button type="button" class="secondary" data-su="costfill"
-              title="Cost and savings of each saved run in ta.CostResult (SQL / Power BI: ta.vw_CostBySiteMonth)">Update cost results (Power BI)</button>
+              title="Cost and savings of each saved run in ta.CostResult (reporting view: ta.vw_CostBySiteMonth)">Update cost results</button>
             <label class="su-check" style="margin:0"><input type="checkbox" data-su="costall"> recalculate all runs (after the cost rates changed)</label>
           </div>
           <div data-su="costmsg" class="su-msg"></div>
@@ -275,7 +275,8 @@
     try { return f && f.contentWindow && f.contentWindow.TAL_lastAnalyze; } catch (e) { return null; }
   }
   function describeBody(b) {
-    const f = Object.entries(b.filters || {}).filter(([, v]) => v && v !== '__all__').map(([k, v]) => `${k}: ${v}`);
+    const f = Object.entries(b.filters || {}).filter(([, v]) => v && v !== '__all__')
+      .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' / ') : v}`);
     return `${esc(b.value_column || '')}${f.length ? ' - ' + esc(f.join(', ')) : ' - all sensors'}`;
   }
   function refreshCurrent() {
@@ -324,10 +325,41 @@
         <label class="su-f">Value column <select data-su="uval">${cols.map((c) => opt(c, valGuess)).join('')}</select></label>
         ${grpSel}
         <button type="button" data-su="addup">Add to report</button></div>`;
+    const M = window.TAL_multi;
+    if (M) {                                         // several sites / sensors / value columns per source
+      panel.querySelectorAll('[data-su-grp]').forEach((s) => M.enhance(s, { all: '__all__' }));
+      M.enhance(q('[data-su=uval]'), { min: 1 });
+    }
+    // linked lists: each list offers only the values that fit what is ticked in the others
+    // (ticking a site leaves that site's sensors in the sensor list)
+    const combos = d.group_combos || [];
+    const grpSels = [...panel.querySelectorAll('[data-su-grp]')];
+    const ticked = (sel) => {
+      const v = M ? M.values(sel) : [sel.value];
+      return v.includes('__all__') ? null : v;
+    };
+    function relink() {
+      if (!combos.length) return;
+      const want = grpSels.map(ticked);
+      grpSels.forEach((sel, i) => {
+        const col = sel.dataset.suGrp;
+        const fit = combos.filter((c) => grpSels.every((o, j) => j === i || !want[j] || want[j].includes(c.values[o.dataset.suGrp])));
+        const counts = new Map();
+        fit.forEach((c) => counts.set(c.values[col], (counts.get(c.values[col]) || 0) + c.count));
+        const keep = (want[i] || []).filter((v) => counts.has(v));
+        sel.innerHTML = `<option value="__all__"${keep.length ? '' : ' selected'}>All</option>` +
+          [...counts.keys()].map((v) => `<option value="${esc(v)}"${keep.includes(v) ? ' selected' : ''}>${esc(v)}</option>`).join('');
+      });
+    }
+    grpSels.forEach((sel) => sel.addEventListener('change', relink));
     q('[data-su=addup]').onclick = () => {
       const filters = {};
-      panel.querySelectorAll('[data-su-grp]').forEach((s) => { filters[s.dataset.suGrp] = s.value; });
-      const body = { token: d.token, timestamp_column: q('[data-su=uts]').value, value_column: q('[data-su=uval]').value,
+      panel.querySelectorAll('[data-su-grp]').forEach((s) => {
+        const v = M ? M.values(s) : [s.value];
+        filters[s.dataset.suGrp] = v.length === 1 ? v[0] : v;
+      });
+      const vals = M ? M.values(q('[data-su=uval]')) : [q('[data-su=uval]').value];
+      const body = { token: d.token, timestamp_column: q('[data-su=uts]').value, value_column: vals.join(' + '),
         filters, original_name: name };
       uploads.push({ kind, filename: name, body, on: true });
       q('[data-su=upcols]').innerHTML = '';
@@ -400,7 +432,7 @@
       const d = await post('/api/history/cost-results/refresh', { all });
       msg('costmsg', `Cost results: ${d.done.toLocaleString()} run${d.done === 1 ? '' : 's'} updated (${d.rows.toLocaleString()} rows in ta.CostResult)`
         + (d.skipped ? `, ${d.skipped} without cost figures` : '') + (d.failed ? `, ${d.failed} failed: ${esc(d.errors.join('; '))}` : '')
-        + '. Power BI / SQL: ta.vw_CostBySiteMonth.', d.failed ? 'error' : 'ok');
+        + '. Reporting view: ta.vw_CostBySiteMonth.', d.failed ? 'error' : 'ok');
     } catch (e) { msg('costmsg', `Cost results not updated: ${esc(e.message || e)}`, 'error'); }
     finally { btn.disabled = false; }
   }

@@ -31,7 +31,7 @@
   const n0 = (v) => Math.round(Number(v || 0)).toLocaleString();
   const canPick = typeof window.showSaveFilePicker === 'function';
   let payload = null, defaults = null, main = null;
-  const kindOf = (valueColumn) => (WL_COLS.includes(valueColumn) ? 'wl' : 'ts');
+  const kindOf = (valueColumn) => (WL_COLS.includes(String(valueColumn || '').split(' + ')[0]) ? 'wl' : 'ts');
 
   function css() {
     if (document.getElementById('costCss')) return;

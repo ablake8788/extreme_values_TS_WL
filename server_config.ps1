@@ -12,11 +12,11 @@
 #   The script only checks it. Settings in config.local.ini override config.ini.
 #
 # Both files are backed up first (*.bak_YYYYMMDD-HHMMSS). Then the app is restarted and
-# the SQL Server connection is tested.
+# the database connection is tested.
 
 param(
     [string]$AppDir     = "C:\apps\extreme_values_TS_WL",
-    [string]$SqlServer  = ".\SQLEXPRESS1",
+    [string]$DbServer  = ".\SQLEXPRESS1",
     [string]$Database   = "PBI_Projects",
     [string]$Auth       = "windows",
     [switch]$HistoryOff,
@@ -91,11 +91,11 @@ Step "2. config.local.ini"
 $L = Read-Ini $local
 
 # history
-Set-IniValue $L "history" "server"   $SqlServer
+Set-IniValue $L "history" "server"   $DbServer
 Set-IniValue $L "history" "database" $Database
 Set-IniValue $L "history" "auth"     $Auth
 Set-IniValue $L "history" "enabled"  ($(if ($HistoryOff) { "false" } else { "true" }))
-Ok "[history] server = $SqlServer, database = $Database, auth = $Auth, enabled = $(-not $HistoryOff)"
+Ok "[history] server = $DbServer, database = $Database, auth = $Auth, enabled = $(-not $HistoryOff)"
 
 # openai model
 if (-not (Get-IniValue $L "openai" "model")) { Set-IniValue $L "openai" "model" "gpt-4.1-mini"; Ok "[openai] model = gpt-4.1-mini" }
@@ -147,7 +147,7 @@ if (-not $NoRestart) {
     catch { Warn "  App does not answer yet - wait a few seconds and run: (Invoke-WebRequest http://127.0.0.1:5300/healthz -UseBasicParsing).Content" }
 }
 
-Step "6. SQL Server connection test (as $env:USERNAME)"
+Step "6. Database connection test (as $env:USERNAME)"
 $py = Join-Path $AppDir ".venv\Scripts\python.exe"
 $test = @'
 import os, sys
@@ -172,5 +172,5 @@ try { & $py $tmp } finally { Pop-Location; Remove-Item $tmp -ErrorAction Silentl
 Write-Host ""
 Write-Host "The app itself runs as the scheduled task account: " -NoNewline
 Write-Host ((Get-ScheduledTask ExtremeValuesTSWL).Principal.UserId) -ForegroundColor Yellow
-Write-Host "That account also needs access to $Database on $SqlServer (see the SQL steps)."
+Write-Host "That account also needs access to $Database on $DbServer (see the SQL steps)."
 Ok "Done. Undo: copy the .bak_$stamp files back and restart the app."

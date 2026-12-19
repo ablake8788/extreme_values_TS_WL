@@ -1,4 +1,4 @@
-"""A tiny stand-in for SQL Server (pyodbc connection) for the history tests.
+"""A tiny stand-in for the database server (pyodbc connection) for the history tests.
 
 It understands exactly the statement shapes history_writer uses:
 INSERT ... [OUTPUT INSERTED.<id>] VALUES (...), SELECT [TOP (1)] cols FROM t WHERE a = ? [AND b = ?],

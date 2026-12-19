@@ -26,7 +26,7 @@ api_key = <your OpenAI API key>
 ; Linux paths (relative = inside /opt/extreme_values_TS_WL)
 output_folder = results
 
-; ------------------------------------------- Report history: Amazon RDS for SQL Server
+; ------------------------------------------- Report history: Amazon RDS database
 ; Linux cannot use Windows sign-in: auth must be sql.
 ; server = the RDS "Endpoint" from the AWS console, then a comma and the port.
 [history]

@@ -8,7 +8,7 @@ history_reader.py - read saved runs back from the history database (History tab)
                                     saved results: table, summary, settings, chart, Markdown
 
 Nothing here writes to the database. Every query goes through _query(), so the tests
-can answer with canned rows instead of SQL Server.
+can answer with canned rows instead of the history database.
 """
 from __future__ import annotations
 
@@ -161,13 +161,41 @@ def filters(kind: str | None = None) -> dict:
     return {"sites": sites, "sensors": sensors, "periods": [{"key": k, "label": v} for k, v in PERIODS.items()]}
 
 
-def list_runs(first: date | None, last: date | None, site: str | None = None, sensor: str | None = None,
-              sensor_id: str | None = None, kind: str | None = None) -> list[dict]:
+def _as_list(v) -> list:
+    if v is None:
+        return []
+    items = list(v) if isinstance(v, (list, tuple, set)) else [v]
+    return [x for x in items if x not in (None, "")]
+
+
+def list_runs(first: date | None, last: date | None, site=None, sensor=None,
+              sensor_id: str | None = None, kind: str | None = None, sensors: list | None = None) -> list[dict]:
+    """site: one site or a list (multi-select); sensor + sensor_id: one sensor, or sensors: a list of
+    {"sensor", "id"} (multi-select) - any of them."""
     a, b = _utc_bounds(first, last)
     where, kp = _kind(kind)
     v12 = schema_v12() if kind else False                # SensorExternalId / SensorCategory: database 1.2
     sid = WL_SENSOR_ID_SQL if (v12 and kind == "wl") else SENSOR_ID_SQL
     grp = "se.SensorCategory" if v12 else "CAST(NULL AS NVARCHAR(100))"
+    sites = _as_list(site)
+    site_sql = f"  AND si.SiteName IN ({', '.join('?' * len(sites))}) " if sites else ""
+    site_p = sites
+    picks = [x for x in (sensors or []) if isinstance(x, dict) and (x.get("sensor") or x.get("id"))]
+    if not picks and (sensor or sensor_id):
+        picks = [{"sensor": sensor or "", "id": sensor_id or ""}]
+    sensor_sql, sensor_p = "", []
+    if picks:
+        ors = []
+        for x in picks:
+            parts = []
+            if x.get("sensor"):
+                parts.append("se.ChannelName = ?")
+                sensor_p.append(x["sensor"])
+            if x.get("id"):
+                parts.append(f"{sid} = ?")
+                sensor_p.append(x["id"])
+            ors.append(parts[0] if len(parts) == 1 else "(" + " AND ".join(parts) + ")")
+        sensor_sql = "  AND (" + " OR ".join(ors) + ") "
     rows = _query(
         f"SELECT TOP ({MAX_RUNS}) ar.AnalysisRunId, ar.RunAtUtc, ar.RunBy, ar.Status, ar.AppBuild, "
         "si.SiteName, se.ChannelName, se.UnitSymbol, sf.FileName, ar.ValueColumn, ar.BaselineMethod, "
@@ -182,10 +210,9 @@ def list_runs(first: date | None, last: date | None, site: str | None = None, se
         "             SUM(CASE WHEN r.ExtremeFlag = 1 THEN 1 ELSE 0 END) AS Extreme "
         "             FROM ta.AnalysisResult AS r WHERE r.AnalysisRunId = ar.AnalysisRunId) AS x "
         "WHERE (? IS NULL OR ar.RunAtUtc >= ?) AND (? IS NULL OR ar.RunAtUtc < ?) "
-        "  AND (? IS NULL OR si.SiteName = ?) AND (? IS NULL OR se.ChannelName = ?) "
-        f"  AND (? IS NULL OR {sid} = ?){where} "
+        f"{site_sql}{sensor_sql}{where} "
         "ORDER BY ar.RunAtUtc DESC, ar.AnalysisRunId DESC",
-        a, a, b, b, site or None, site or None, sensor or None, sensor or None, sensor_id or None, sensor_id or None, *kp)
+        a, a, b, b, *site_p, *sensor_p, *kp)
     out = []
     for r in rows:
         d = _row(r)

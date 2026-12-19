@@ -1,4 +1,4 @@
-"""Settings and connection string for the history database (no SQL Server needed)."""
+"""Settings and connection string for the history database (no database server needed)."""
 import pytest
 
 from app.services import history_db as h
@@ -28,12 +28,12 @@ def test_dsn_string():
 
 def test_pick_driver():
     s = HistorySettings(server="x")
-    assert pick_driver(s, ["SQL Server", "ODBC Driver 17 for SQL Server", "ODBC Driver 18 for SQL Server"]) \
+    assert pick_driver(s, ["Old ODBC driver", "ODBC Driver 17 for SQL Server", "ODBC Driver 18 for SQL Server"]) \
         == "ODBC Driver 18 for SQL Server"
     with pytest.raises(HistoryDbError):
-        pick_driver(s, ["SQL Server"])
+        pick_driver(s, ["Old ODBC driver"])
     with pytest.raises(HistoryDbError):
-        pick_driver(HistorySettings(server="x", driver="ODBC Driver 18 for SQL Server"), ["SQL Server"])
+        pick_driver(HistorySettings(server="x", driver="ODBC Driver 18 for SQL Server"), ["Old ODBC driver"])
 
 
 def test_missing():

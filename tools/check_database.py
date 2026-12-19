@@ -1,8 +1,8 @@
 """
-check_sqlserver.py - checks the ODBC driver, the [history] settings and the
-connection to the report history database (SQL Server).
+check_database.py - checks the ODBC driver, the [history] settings and the
+connection to the report history database.
 
-  .venv\\Scripts\\python.exe tools\\check_sqlserver.py
+  .venv\\Scripts\\python.exe tools\\check_database.py
 
 Reads the same settings as the app, never prints the password and only runs
 SELECT queries.
@@ -33,10 +33,10 @@ def main() -> int:
     print("\n== 2. ODBC drivers installed (64-bit) ==")
     installed = pyodbc.drivers()
     for d in installed:
-        mark = "  <- SQL Server driver" if d in PREFERRED_DRIVERS else ""
+        mark = "  <- database driver" if d in PREFERRED_DRIVERS else ""
         print(f"      {d}{mark}")
     if not any(d in PREFERRED_DRIVERS for d in installed):
-        print("  FAIL no 'ODBC Driver 17/18 for SQL Server' - install ODBC Driver 18 (x64) from Microsoft")
+        print("  FAIL no Microsoft ODBC Driver 17/18 - install ODBC Driver 18 (x64) from Microsoft")
 
     print("\n== 3. ODBC data sources (DSN) ==")
     try:
@@ -82,11 +82,11 @@ def main() -> int:
         cur = cn.cursor()
         server, db, login, ver = cur.execute(
             "SELECT @@SERVERNAME, DB_NAME(), SUSER_SNAME(), CAST(SERVERPROPERTY('ProductVersion') AS varchar(30))").fetchone()
-        print(f"  OK  server {server}, database {db}, login {login}, SQL Server {ver}")
+        print(f"  OK  server {server}, database {db}, login {login}, database server {ver}")
         major = int(str(ver).split(".")[0])
         if major < 13:
             ok = False
-            print("  FAIL SQL Server 2016 (13.x) or newer is required")
+            print("  FAIL database server version 13 (2016) or newer is required")
 
         print("\n== 6. History schema (ta / stg) ==")
         rows = cur.execute("""

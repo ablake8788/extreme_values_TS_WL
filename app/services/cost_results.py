@@ -1,4 +1,4 @@
-"""cost_results.py - the cost and savings of each saved run in ta.CostResult (for SQL and Power BI).
+"""cost_results.py - the cost and savings of each saved run in ta.CostResult (for reporting).
 
 Table and views: database/reports/05_cost_results_v1_4.sql. Rows per run: one 'Run' row (the whole run)
 and one 'Month' row per month of the run, with the same figures as the Cost and savings panel and the
@@ -145,7 +145,7 @@ def refresh(run_ids: list | None = None, missing_only: bool = True, limit: int =
         cur = cn.cursor()
         if not table_ready(cur):
             raise RuntimeError("The cost results table is missing: run database\\reports\\05_cost_results_v1_4.sql "
-                               "in SSMS once (it adds ta.CostResult).")
+                               "in the database tool once (it adds ta.CostResult).")
         if run_ids:
             ids = [int(x) for x in run_ids][:limit]
         else:

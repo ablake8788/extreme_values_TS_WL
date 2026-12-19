@@ -1,6 +1,6 @@
 # Full database image - extreme_values_TS_WL (history database PBI_Projects)
 
-Run **`database\reports\00_full_database_build.sql`** once in SSMS (F5) to build the whole database from nothing.
+Run **`database\reports\00_full_database_build.sql`** once in the database tool (F5) to build the whole database from nothing.
 It runs the 29 steps below in this order; each step is its own batch, prints `STEP n/29`, and is safe to run again.
 The order follows the foreign keys: a table comes after every table it refers to; procedures and views come after
 the tables they read.
@@ -23,7 +23,7 @@ the tables they read.
 | 14 | **Table ta.TimeGap** - readings removed by Max time gap | `CREATE TABLE ta.TimeGap` |
 | 15 | **Table ta.Report + index** - each Word / Excel report of a run + its facts | `CREATE TABLE ta.Report`<br>`CREATE INDEX IX_Report_Run ON ta.Report` |
 | 16 | **Table ta.SummaryReport + 2 indexes** - Analytics TS & WL Summary reports (tab: Analytics TS & WL Summary) | `CREATE TABLE ta.SummaryReport`<br>`CREATE INDEX IX_SummaryReport_Generated ON ta.SummaryReport`<br>`CREATE INDEX IX_SummaryReport_Find ON ta.SummaryReport` |
-| 17 | **Table ta.CostResult + index** - cost and savings of each saved run: one row per run and per month (SQL / Power BI) | `CREATE TABLE ta.CostResult`<br>`CREATE INDEX IX_CostResult_Month ON ta.CostResult` |
+| 17 | **Table ta.CostResult + index** - cost and savings of each saved run: one row per run and per month (for reporting) | `CREATE TABLE ta.CostResult`<br>`CREATE INDEX IX_CostResult_Month ON ta.CostResult` |
 | 18 | **Procedure ta.usp_LoadRawReadings** - ETL: stg.RawReading -> ta.RawReading | `CREATE OR ALTER PROCEDURE ta.usp_LoadRawReadings`<br>`INSERT INTO ta.RawReading` |
 | 19 | **Procedure ta.usp_LoadAnalysisResults** - ELT: stg.AnalysisResult -> ta.AnalysisResult | `CREATE OR ALTER PROCEDURE ta.usp_LoadAnalysisResults`<br>`INSERT INTO ta.AnalysisResult` |
 | 20 | **View ta.vw_RawReading_SourceLayout** - raw readings in the original file layout | `CREATE OR ALTER VIEW ta.vw_RawReading_SourceLayout` |
@@ -55,8 +55,8 @@ IX_AnalysisResult_NotNormal, IX_Report_Run, IX_SummaryReport_Generated, IX_Summa
 | database\tables\02_upgrade_history_v1_1.sql | upgrade an existing 1.0 database to 1.1 |
 | database\tables\03_upgrade_history_v1_2.sql | upgrade an existing 1.1 database to 1.2 |
 | database\reports\04_summary_reports_v1_3.sql | upgrade an existing 1.2 database to 1.3 (Analytics TS & WL Summary) |
-| database\reports\05_cost_results_v1_4.sql | upgrade an existing 1.3 database to 1.4 (ta.CostResult, cost per site per month for Power BI) |
-| tools\backfill_cost_results.py, or "Update cost results (Power BI)" on the Summary tab | fill ta.CostResult for runs saved before 1.4 |
+| database\reports\05_cost_results_v1_4.sql | upgrade an existing 1.3 database to 1.4 (ta.CostResult, cost per site per month for reporting) |
+| tools\backfill_cost_results.py, or "Update cost results" on the Summary tab | fill ta.CostResult for runs saved before 1.4 |
 | database\sql\03_history_queries.sql, 04_history_utility.sql, 05_verify_history_v1_2.sql | queries and checks |
 | database\reports\run_summary.sql, processing_report.sql, extreme_data_export.sql | reports on saved runs |
 | database\sql\98_reset_history_data.sql | empty the tables (keeps the structure) |

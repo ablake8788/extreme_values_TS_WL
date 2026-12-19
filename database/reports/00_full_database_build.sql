@@ -9,7 +9,7 @@
    + cost results per run and month (1.4).
 
    HOW TO RUN
-     SSMS > connect to the SQL Server of [history] in config.local.ini
+     Database tool > connect to the database server of [history] in config.local.ini
      (PC: localhost; server: .\SQLEXPRESS1) > File > Open > this file > F5.
      Each step is its own batch and PRINTs "STEP n/29". Safe to run again:
      objects are created only if missing; procedures / views are replaced.
@@ -49,7 +49,7 @@
      16. Table ta.SummaryReport + 2 indexes
          Analytics TS & WL Summary reports (tab: Analytics TS & WL Summary)
      17. Table ta.CostResult + index
-         cost and savings of each saved run: one row per run and per month (SQL / Power BI)
+         cost and savings of each saved run: one row per run and per month (for reporting)
      18. Procedure ta.usp_LoadRawReadings
          ETL: stg.RawReading -> ta.RawReading
      19. Procedure ta.usp_LoadAnalysisResults
@@ -634,7 +634,7 @@ GO
 
 /* ============================================================================
    STEP 17/29  Table ta.CostResult + index
-   cost and savings of each saved run: one row per run and per month (SQL / Power BI)
+   cost and savings of each saved run: one row per run and per month (for reporting)
    ============================================================================ */
 PRINT 'STEP 17/29  Table ta.CostResult + index';
 GO
@@ -647,7 +647,7 @@ BEGIN
         PeriodType       VARCHAR(10)     NOT NULL,             -- 'Run' (the whole run) | 'Month'
         PeriodStart      DATE            NOT NULL,             -- first day with data (Month: in that month)
         PeriodEnd        DATE            NOT NULL,             -- last day with data
-        MonthStart       DATE            NULL,                 -- Month rows: the 1st of the month (for Power BI)
+        MonthStart       DATE            NULL,                 -- Month rows: the 1st of the month (for reporting)
         Kind             CHAR(2)         NOT NULL,             -- 'TS' (time series) | 'WL' (water leak)
         Days             DECIMAL(9,2)    NULL,                 -- days covered by the data (Run rows)
         Sensors          INT             NULL,
@@ -1136,7 +1136,7 @@ SELECT COL_LENGTH('ta.SourceFile', 'SourceType')            AS v1_1_SourceType,
 
 -- the database itself
 SELECT name, compatibility_level, state_desc, recovery_model_desc,
-       CAST(SERVERPROPERTY('ProductVersion') AS varchar(20)) AS sql_server_version
+       CAST(SERVERPROPERTY('ProductVersion') AS varchar(20)) AS server_version
 FROM sys.databases WHERE name = N'PBI_Projects';
 PRINT '   check the result grids: no MISSING rows';
 GO

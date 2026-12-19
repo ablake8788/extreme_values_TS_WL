@@ -1,10 +1,10 @@
-﻿EXTREME & CHANGE ANALYTICS LAB - REPORT HISTORY DATABASE (MS SQL SERVER)
+﻿EXTREME & CHANGE ANALYTICS LAB - REPORT HISTORY DATABASE
 Project: C:\Users\ablak\MorrisAutoGroup Dropbox\Alexander Blake\MorrisUniversalAutoGroup\ara\ara\Ange\projects\ara\Titanium Intelligent Solution\Titanium Analytics\working\extreme_analytics_lab
 File:    info_main\database\database_history.txt
 Script:  database\tables\titanium_analytics_history.sql
 
 Keeps every raw data file, every analysis result (CSV) and every Word report
-in SQL Server, so any report can be recreated later.
+in the history database, so any report can be recreated later.
 
 
 ==============================================================================
@@ -89,7 +89,7 @@ in SQL Server, so any report can be recreated later.
 ==============================================================================
 5. INSTALL (ONCE)
 ==============================================================================
-  1. Open SSMS (or Azure Data Studio) and connect to the SQL Server.
+  1. Open the database tool (or Azure Data Studio) and connect to the database server.
   2. File > Open > File... >
        database\tables\titanium_analytics_history.sql
   3. At the top, uncomment the CREATE DATABASE / USE lines, or pick your
@@ -102,15 +102,15 @@ in SQL Server, so any report can be recreated later.
         WHERE schema_id IN (SCHEMA_ID('ta'), SCHEMA_ID('stg'));
      Expect 11 tables and the Jensen Beach / AHU 1 (channel 0) sensor.
 
-  Requires SQL Server 2016 or newer (ISJSON, TRY_CONVERT, CREATE OR ALTER).
-  If anything shows red in SSMS, copy the message and ask for help.
+  Requires database server version 2016 or newer (ISJSON, TRY_CONVERT, CREATE OR ALTER).
+  If anything shows red in the database tool, copy the message and ask for help.
 
   Validation status
     T-SQL syntax ........ every statement in the script parses as T-SQL
     Real file formats ... the load procedures match the real CSV and Excel
                           formats: flags (true/false), timestamps, Day/Night,
                           4-decimal values
-    Run on SQL Server ... not yet - the first run in SSMS is the first live test
+    Run on the database server ... not yet - the first run in the database tool is the first live test
 
 
 ==============================================================================
@@ -153,14 +153,14 @@ in SQL Server, so any report can be recreated later.
 
   Connection settings will go in config.local.ini (private, never in git):
     [database]
-    server = <SQL Server name>
+    server = <database server name>
     database = TitaniumAnalytics
     ; Windows authentication, or a SQL login (password only in config.local.ini)
 
   Never put a database password in config.ini.
 
   Information needed to build the integration
-    - SQL Server name (the server or instance name shown in SSMS)
+    - Database server name (the server or instance name shown in the database tool)
     - Authentication type: Windows authentication or a SQL login
     - Never share the password: with a SQL login it is typed only into
       config.local.ini on your own PC
@@ -176,5 +176,5 @@ in SQL Server, so any report can be recreated later.
 
   Commit:
     git add database/tables/titanium_analytics_history.sql info_main/database/database_history.txt
-    git commit -m "Add SQL Server history schema and documentation"
+    git commit -m "Add history database schema and documentation"
     git push origin dev

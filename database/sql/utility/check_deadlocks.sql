@@ -23,7 +23,7 @@ FROM sys.dm_exec_sessions s
 WHERE s.session_id IN (SELECT blocking_session_id FROM sys.dm_exec_requests WHERE blocking_session_id <> 0)
   AND s.session_id NOT IN (SELECT session_id FROM sys.dm_exec_requests WHERE blocking_session_id <> 0);
 
-/* 2. OPEN TRANSACTIONS in PBI_Projects (an SSMS window left with BEGIN TRAN, or a stuck save) */
+/* 2. OPEN TRANSACTIONS in PBI_Projects (a database tool window left with BEGIN TRAN, or a stuck save) */
 SELECT st.session_id, s.login_name, s.host_name, s.program_name, s.status,
        at.transaction_begin_time,
        DATEDIFF(SECOND, at.transaction_begin_time, SYSDATETIME()) AS open_seconds,
