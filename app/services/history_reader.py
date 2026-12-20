@@ -50,6 +50,36 @@ def _kind(kind: str | None) -> tuple[str, tuple]:
     return "", ()
 
 
+def _scope() -> tuple[str, tuple]:
+    """(' AND ...', params) that keeps only the runs a signed-in client may see: their customers'
+    (ta.Sensor.Customer, database 1.2) and the runs they saved themselves (ar.RunBy). Admins / local: no limit."""
+    try:
+        from app.security import client_scope
+        sc = client_scope()
+    except Exception:                                   # noqa: BLE001 - no request (tests, tools): no limit
+        sc = None
+    if sc is None:
+        return "", ()
+    custs = [c.lower() for c in sc["customers"]]
+    if custs and schema_v12():
+        marks = ", ".join("?" * len(custs))
+        return f" AND (LOWER(LTRIM(RTRIM(se.Customer))) IN ({marks}) OR ar.RunBy = ?)", (*custs, sc["user"])
+    return " AND ar.RunBy = ?", (sc["user"],)
+
+
+def allowed_run_ids(run_ids) -> set[int]:
+    """The ones of these runs the signed-in user may open (all of them for admins)."""
+    ids = sorted({int(i) for i in run_ids})
+    where, sp = _scope()
+    if not ids or not where:
+        return set(ids)
+    marks = ", ".join("?" * len(ids))
+    rows = _query("SELECT ar.AnalysisRunId FROM ta.AnalysisRun AS ar "
+                  "JOIN ta.Sensor AS se ON se.SensorId = ar.SensorId "
+                  f"WHERE ar.AnalysisRunId IN ({marks}){where}", *ids, *sp)
+    return {int(r["AnalysisRunId"]) for r in rows}
+
+
 class HistoryReadError(RuntimeError):
     """A message for the person using the app."""
 
@@ -144,6 +174,8 @@ def _local(v):
 def filters(kind: str | None = None) -> dict:
     """kind: 'wl' = water leak runs only, 'ts' = the others, None = all."""
     where, kp = _kind(kind)
+    sw, sp = _scope()
+    where, kp = where + sw, (*kp, *sp)
     v12 = schema_v12() if kind == "wl" else False       # SensorExternalId: database 1.2
     sid = WL_SENSOR_ID_SQL if v12 else SENSOR_ID_SQL
     rows = _query(
@@ -174,6 +206,8 @@ def list_runs(first: date | None, last: date | None, site=None, sensor=None,
     {"sensor", "id"} (multi-select) - any of them."""
     a, b = _utc_bounds(first, last)
     where, kp = _kind(kind)
+    sw, sp = _scope()
+    where, kp = where + sw, (*kp, *sp)
     v12 = schema_v12() if kind else False                # SensorExternalId / SensorCategory: database 1.2
     sid = WL_SENSOR_ID_SQL if (v12 and kind == "wl") else SENSOR_ID_SQL
     grp = "se.SensorCategory" if v12 else "CAST(NULL AS NVARCHAR(100))"

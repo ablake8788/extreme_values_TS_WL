@@ -5,10 +5,14 @@
  *   pages, disable / enable a user, set a new password.
  *   Pages (clients only): TS Analysis, TS History, WL Analysis, WL History, Summary - tick the TS pages
  *   for a TS client, the WL pages for a WL client, all of them for both.
+ *   Activity log: who did what and when (sign-ins, uploads, analyses, reports, downloads, email, history,
+ *   summaries, Security changes) with site, file, run and report - filters and a CSV download for Excel.
+ *   Customers (clients only): whose saved runs and summaries the client sees in TS / WL History and on
+ *   the Summary tab (plus the ones they saved themselves). None ticked = only their own runs.
  *   Roles: admin = everything, client = the analytics and its reports without the admin and
  *   maintenance parts. Server: /api/security/* (routes/security_admin.py, services/user_store.py).
  *
- * The tab button is added after "Analytics TS & WL Summary"; history.js shows the tab.
+ * The tab button is added after "Analytics Summary"; history.js shows the tab.
  * Clients never get the tab (and the server refuses /api/security for them).
  */
 (function () {
@@ -42,35 +46,67 @@
       body:not(.tal-tab-security) #securityPanel { display: none !important; }
       body.tal-tab-security .ti-rail { display: none !important; }          /* the Workflow steps are for TS Analysis */
       body.tal-tab-security .ti-shell { display: block !important; }
+      body.tal-tab-activity main > *:not(#talTabs):not(#activityPanel) { display: none !important; }
+      body:not(.tal-tab-activity) #activityPanel { display: none !important; }
+      body.tal-tab-activity .ti-rail { display: none !important; }
+      body.tal-tab-activity .ti-shell { display: block !important; }
 
-      #securityPanel .se-intro { color: var(--ti-muted, #5d6975); margin: 0 0 12px; }
-      #securityPanel table { width: 100%; border-collapse: collapse; font-size: 13px; }
-      #securityPanel th, #securityPanel td { padding: 6px 8px; border-bottom: 1px solid var(--ti-line, #d5dbe1); text-align: left; vertical-align: middle; }
-      #securityPanel th { font-weight: 600; color: #3a4753; background: #f5f7f9; }
-      #securityPanel td input[type=text], #securityPanel td input[type=email], #securityPanel td select { width: 100%; min-width: 90px; height: 30px; }
-      #securityPanel tr.off td { color: #8a949d; }
-      #securityPanel .se-add { display: grid; grid-template-columns: repeat(5, minmax(120px, 1fr)) auto; gap: 8px; align-items: end; margin: 6px 0 6px; }
-      #securityPanel .se-pages { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; align-items: center; }
-      #securityPanel .se-pages label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; font-weight: 400; margin: 0; }
-      #securityPanel .se-pages .se-preset { min-height: 28px; padding: 4px 12px; font-size: 12.5px; }
-      #securityPanel td .se-pages { min-width: 300px; }
-      #securityPanel .se-addpages { margin: 0 0 16px; padding: 8px 10px; border: 1px solid var(--ti-line, #d5dbe1); border-radius: 6px; }
-      #securityPanel .se-all { color: #5d6975; font-size: 12.5px; }
-      #securityPanel .se-add label { font-size: 12.5px; font-weight: 600; color: #3a4753; display: block; margin-bottom: 4px; }
-      #securityPanel .se-add input, #securityPanel .se-add select { width: 100%; height: 34px; }
-      #securityPanel .se-btns { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
-      #securityPanel button { height: auto; min-height: 34px; padding: 6px 16px; font-size: 13.5px; white-space: nowrap; line-height: 1.2; }
-      #securityPanel .se-btns button { min-width: 72px; }
-      #securityPanel td:last-child { min-width: 150px; }
-      #securityPanel td input[type=text], #securityPanel td input[type=email] { min-width: 210px !important; display: block; }
-      #securityPanel td select { min-width: 96px !important; }
-      #securityPanel .se-changed { display: block; font-size: 11.5px; font-weight: 400; color: #8a949d; margin-top: 3px; white-space: nowrap; }
-      #securityPanel .se-msg { min-height: 20px; margin: 8px 0; font-size: 13.5px; }
-      #securityPanel .se-msg.ok { color: #1d6b37; } #securityPanel .se-msg.error { color: #a1261c; }
-      #securityPanel .se-db { font-size: 13.5px; padding: 10px 12px; border-radius: 6px; background: #f3f7fc; border: 1px solid #d8e3f0; margin-bottom: 12px; }
-      #securityPanel .se-db.bad { background: #fdf0ef; border-color: #f0c9c4; color: #7c2219; }
-      #securityPanel h3 { font-size: 15px; margin: 14px 0 6px; }
-      @media (max-width: 900px) { #securityPanel .se-add { grid-template-columns: 1fr 1fr; } }
+      :is(#securityPanel, #activityPanel) .se-intro { color: var(--ti-muted, #5d6975); margin: 0 0 12px; }
+      :is(#securityPanel, #activityPanel) table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      :is(#securityPanel, #activityPanel) th, :is(#securityPanel, #activityPanel) td { padding: 6px 8px; border-bottom: 1px solid var(--ti-line, #d5dbe1); text-align: left; vertical-align: middle; }
+      :is(#securityPanel, #activityPanel) th { font-weight: 600; color: #3a4753; background: #f5f7f9; }
+      :is(#securityPanel, #activityPanel) td input[type=text], :is(#securityPanel, #activityPanel) td input[type=email], :is(#securityPanel, #activityPanel) td select { width: 100%; min-width: 90px; height: 30px; }
+      :is(#securityPanel, #activityPanel) tr.off td { color: #8a949d; }
+      :is(#securityPanel, #activityPanel) .se-add { display: grid; grid-template-columns: repeat(5, minmax(120px, 1fr)) auto; gap: 8px; align-items: end; margin: 6px 0 6px; }
+      :is(#securityPanel, #activityPanel) .se-pages { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; align-items: center; }
+      :is(#securityPanel, #activityPanel) .se-pages label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; font-weight: 400; margin: 0; }
+      :is(#securityPanel, #activityPanel) .se-pages .se-preset { min-height: 28px; padding: 4px 12px; font-size: 12.5px; }
+      :is(#securityPanel, #activityPanel) td .se-pages { min-width: 300px; }
+      :is(#securityPanel, #activityPanel) .se-addpages { margin: 0 0 16px; padding: 8px 10px; border: 1px solid var(--ti-line, #d5dbe1); border-radius: 6px; }
+      :is(#securityPanel, #activityPanel) .se-all { color: #5d6975; font-size: 12.5px; }
+      :is(#securityPanel, #activityPanel) .se-custs { margin-top: 8px; font-size: 12.5px; }
+      :is(#securityPanel, #activityPanel) .se-custs b { font-weight: 600; color: #3a4753; }
+      :is(#securityPanel, #activityPanel) .se-cl { display: flex; flex-wrap: wrap; gap: 2px 12px; max-height: 96px; overflow-y: auto; margin: 3px 0 4px;
+        padding: 4px 6px; border: 1px solid var(--ti-line, #d5dbe1); border-radius: 4px; background: #fbfcfd; }
+      :is(#securityPanel, #activityPanel) .se-cl label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; font-weight: 400; margin: 0; }
+      :is(#securityPanel, #activityPanel) .se-custs input[type=text] { min-width: 0 !important; width: 100%; height: 28px; font-size: 12.5px; }
+      :is(#securityPanel, #activityPanel) .se-none { color: #8a949d; }
+      :is(#securityPanel, #activityPanel) .se-add label { font-size: 12.5px; font-weight: 600; color: #3a4753; display: block; margin-bottom: 4px; }
+      :is(#securityPanel, #activityPanel) .se-add input, :is(#securityPanel, #activityPanel) .se-add select { width: 100%; height: 34px; }
+      :is(#securityPanel, #activityPanel) .se-btns { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+      :is(#securityPanel, #activityPanel) button { height: auto; min-height: 34px; padding: 6px 16px; font-size: 13.5px; white-space: nowrap; line-height: 1.2; }
+      :is(#securityPanel, #activityPanel) .se-btns button { min-width: 96px; }
+      :is(#securityPanel, #activityPanel) td:last-child { min-width: 110px; }
+      :is(#securityPanel, #activityPanel) td input[type=text], :is(#securityPanel, #activityPanel) td input[type=email] { min-width: 180px !important; display: block; }
+      :is(#securityPanel, #activityPanel) td select { min-width: 96px !important; }
+      :is(#securityPanel, #activityPanel) .se-changed { display: block; font-size: 11.5px; font-weight: 400; color: #8a949d; margin-top: 3px; white-space: nowrap; }
+      :is(#securityPanel, #activityPanel) .se-msg { min-height: 20px; margin: 8px 0; font-size: 13.5px; }
+      :is(#securityPanel, #activityPanel) .se-msg.ok { color: #1d6b37; } :is(#securityPanel, #activityPanel) .se-msg.error { color: #a1261c; }
+      :is(#securityPanel, #activityPanel) .se-db { font-size: 13.5px; padding: 10px 12px; border-radius: 6px; background: #f3f7fc; border: 1px solid #d8e3f0; margin-bottom: 12px; }
+      :is(#securityPanel, #activityPanel) .se-db.bad { background: #fdf0ef; border-color: #f0c9c4; color: #7c2219; }
+      :is(#securityPanel, #activityPanel) h3 { font-size: 15px; margin: 14px 0 6px; }
+      @media (max-width: 900px) { :is(#securityPanel, #activityPanel) .se-add { grid-template-columns: 1fr 1fr; } }
+      :is(#securityPanel, #activityPanel) .se-actf { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 6px 0 10px; }
+      :is(#securityPanel, #activityPanel) .se-actf label { display: block; font-size: 12.5px; font-weight: 600; color: #3a4753; margin-bottom: 4px; }
+      :is(#securityPanel, #activityPanel) .se-actf input, :is(#securityPanel, #activityPanel) .se-actf select { height: 34px; min-width: 0 !important; }
+      :is(#securityPanel, #activityPanel) .se-actf input[type=date] { width: 140px; } :is(#securityPanel, #activityPanel) .se-actf input[type=text] { width: 150px; }
+      #activityPanel .se-actf { flex-wrap: nowrap; } #activityPanel .se-actf > div { flex: 0 1 auto; min-width: 0; }
+      #activityPanel .se-actf button { padding: 0 14px; }
+      :is(#securityPanel, #activityPanel) .se-actf select { width: 170px; }
+      #activityPanel button.se-actreset { white-space: nowrap; min-width: 128px; background: #fdecec; color: #c62828; border: 1px solid #f1b5b5; }
+      #activityPanel button.se-actreset:hover { background: #fadada; filter: none; }
+      #activityPanel button.se-actreset.armed { background: #c62828; color: #fff; border-color: #c62828; }
+      :is(#securityPanel, #activityPanel) table.se-act { font-size: 12.5px; }
+      :is(#securityPanel, #activityPanel) table.se-act td { vertical-align: top; }
+      :is(#securityPanel, #activityPanel) table.se-act { table-layout: auto; width: 100%; }
+      :is(#securityPanel, #activityPanel) table.se-act td:nth-child(5) { max-width: 260px; min-width: 160px; white-space: normal !important; word-break: break-word; }
+      :is(#securityPanel, #activityPanel) table.se-act td:nth-child(8) { max-width: 260px; min-width: 180px; white-space: normal !important; word-break: break-word; overflow: visible; }
+      :is(#securityPanel, #activityPanel) table.se-act td.nw { white-space: nowrap; }
+      :is(#securityPanel, #activityPanel) .se-ok { color: #1d6b37; font-weight: 600; } :is(#securityPanel, #activityPanel) .se-ref { color: #b45309; font-weight: 600; }
+      :is(#securityPanel, #activityPanel) .se-err { color: #a1261c; font-weight: 600; }
+      :is(#securityPanel, #activityPanel) .se-sub { display: block; color: #6b7682; font-size: 11.5px; }
+      :is(#securityPanel, #activityPanel) .se-actwrap { max-height: 560px; overflow: auto; border: 1px solid var(--ti-line, #d5dbe1); border-radius: 6px; }
+      :is(#securityPanel, #activityPanel) .se-actwrap th { position: sticky; top: 0; z-index: 1; }
     `;
     document.head.appendChild(st);
   }
@@ -89,13 +125,18 @@
     b.title = 'Users and roles (admins only)';
     b.textContent = 'Security';
     b.onclick = () => window.TAL_showTab && window.TAL_showTab('security');
-    bar.append(sep, b);
+    const a = b.cloneNode(false);
+    a.dataset.tab = 'activity';
+    a.title = 'Who did what and when (admins only)';
+    a.textContent = 'Activity log';
+    a.onclick = () => window.TAL_showTab && window.TAL_showTab('activity');
+    bar.append(sep, b, a);
   }
 
   const PAGES = () => (info && info.client_tabs) || [
     { key: 'analysis', label: 'TS Analysis' }, { key: 'history', label: 'TS History' },
     { key: 'wl_analysis', label: 'WL Analysis' }, { key: 'wl_history', label: 'WL History' },
-    { key: 'summary', label: 'Analytics TS & WL Summary' }];
+    { key: 'summary', label: 'Analytics Summary' }];
   const PRESETS = { TS: ['analysis', 'history'], WL: ['wl_analysis', 'wl_history'], Both: null };
 
   function pagesBox(have) {
@@ -115,11 +156,25 @@
       };
     });
   }
+  function custBox(have) {
+    const on = new Set((have || []).map((c) => c.toLowerCase()));
+    const known = (info && info.customers) || [];
+    const all = known.concat((have || []).filter((c) => !known.some((k) => k.toLowerCase() === c.toLowerCase())));
+    return `<div class="se-custs" data-k="customers"><b>Customers</b> <span class="se-none">(runs and summaries they see; none = only their own)</span>
+      <div class="se-cl">${all.length ? all.map((c) =>
+        `<label><input type="checkbox" value="${esc(c)}" ${on.has(c.toLowerCase()) ? 'checked' : ''}> ${esc(c)}</label>`).join('')
+        : '<span class="se-none">No customers in the database yet - type one below.</span>'}</div>
+      <input type="text" data-k="custextra" placeholder="Other customer(s), comma separated" maxlength="400"></div>`;
+  }
+  const custsOf = (box) => Array.from(box.querySelectorAll('.se-cl input[type=checkbox]:checked')).map((c) => c.value)
+    .concat(String(box.querySelector('[data-k=custextra]').value || '').split(',').map((x) => x.trim()).filter(Boolean));
   const pagesOf = (box) => Array.from(box.querySelectorAll('input[type=checkbox]:checked')).map((c) => c.value);
   function showPages(scope, role) {        // pages only matter for clients
     const box = scope.querySelector('[data-k=pages]');
     const all = scope.querySelector('.se-all');
+    const cb = scope.querySelector('[data-k=customers]');
     if (box) box.style.display = role === 'client' ? '' : 'none';
+    if (cb) cb.style.display = role === 'client' ? '' : 'none';
     if (all) all.style.display = role === 'client' ? 'none' : '';
   }
 
@@ -143,7 +198,8 @@
     panel.innerHTML = `
       <h2>Security - users and roles</h2>
       <p class="se-intro"><b>admin</b>: everything, including this tab. <b>client</b>: the analytics and all its reports,
-        without the Utility tabs, the live system, the app evaluation / due diligence reports and the database upkeep.
+        without the Utility tabs, the live system, the app evaluation / due diligence reports and the database upkeep -
+        only on the <b>pages</b> ticked for them (TS, WL or both) and only with the data of their <b>customers</b> (plus what they saved themselves).
         The users are kept in the history database (ta.AppUser); only password hashes are stored.</p>
       <div class="se-db" data-se="db">Checking the user database...</div>
       <h3>Add a user</h3>
@@ -162,6 +218,7 @@
       <h3>Users</h3>
       <div data-se="list"></div>`;
     q('[data-se=add]').onclick = addUser;
+
     q('#seRole').onchange = () => showPages(q('[data-se=addpages]'), q('#seRole').value);
     load();
   }
@@ -181,7 +238,7 @@
       return;
     }
     const ab = q('[data-se=addpagesbox]');
-    if (!ab.firstChild) { ab.innerHTML = pagesBox(null); wirePages(ab); }
+    if (!ab.firstChild) { ab.innerHTML = pagesBox(null) + custBox([]); wirePages(ab); }
     db.className = 'se-db';
     db.textContent = `User database ready: ${info.users} user(s). Signed in as ${info.me}. ` +
       `Passwords need at least ${info.min_password} characters. The passwords in config.local.ini keep working as well.`;
@@ -191,21 +248,139 @@
     } catch (e) { msg(`Users not loaded: ${e.message || e}`, 'error'); }
   }
 
+  // ------------------------------------------------------------------ Activity log tab (admins)
+  let apanel = null, abuilt = false;
+  const aq = (sel) => apanel.querySelector(sel);
+  function buildActivity() {
+    css();
+    const main = document.querySelector('main');
+    if (!main) return;
+    if (!apanel) {
+      apanel = document.createElement('section');
+      apanel.className = 'panel';
+      apanel.id = 'activityPanel';
+      apanel.dataset.security = '1';           // same styles as the Security tab
+      main.appendChild(apanel);
+    }
+    if (abuilt) { loadActivity(); return; }
+    abuilt = true;
+    apanel.innerHTML = `
+      <h2>Activity log</h2>
+      <p class="se-intro" style="margin:0 0 6px">Who did what and when: sign-ins, uploads, analyses, reports, downloads, email,
+        history, summaries and Security changes, with site, file, run and report. Newest first.</p>
+      <div class="se-actf">
+        <div><label for="seAFrom">From</label><input id="seAFrom" type="date"></div>
+        <div><label for="seATo">To</label><input id="seATo" type="date"></div>
+        <div><label for="seAUser">User</label><select id="seAUser"><option value="">All users</option></select></div>
+        <div><label for="seAAction">Action</label><select id="seAAction"><option value="">All actions</option></select></div>
+        <div><label for="seAText">Site, customer, file, report</label><input id="seAText" type="text" placeholder="search"></div>
+        <div><button type="button" data-se="actshow">Show</button></div>
+        <div><button type="button" class="secondary" data-se="actcsv" title="The rows of these filters as a CSV file (opens in Excel)">Download CSV</button></div>
+        <div><button type="button" class="reset-btn se-actreset" data-se="actreset"
+          title="Empty the activity log (all entries, not only the filtered ones). The monthly log files on the server are kept.">↺ Reset log</button></div>
+      </div>
+      <div data-se="actmsg" class="se-msg"></div>
+      <div data-se="act"></div>`;
+    aq('[data-se=actshow]').onclick = loadActivity;
+    aq('[data-se=actcsv]').onclick = () => { window.location.href = '/api/security/activity.csv?' + actParams().toString(); };
+    aq('#seAText').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadActivity(); });
+    aq('#seAAction').onchange = loadActivity;
+    aq('#seAUser').onchange = loadActivity;
+    const rb = aq('[data-se=actreset]');
+    let armed = null;
+    rb.onclick = () => {                                // like Reset in the upload section: click, then Confirm reset
+      if (armed) { clearTimeout(armed); armed = null; resetActivity(rb); return; }
+      rb.textContent = 'Confirm reset';
+      rb.classList.add('armed');
+      armed = setTimeout(() => { armed = null; rb.textContent = '↺ Reset log'; rb.classList.remove('armed'); }, 4000);
+    };
+    const wk = new Date(Date.now() - 6 * 864e5);
+    aq('#seAFrom').value = wk.toISOString().slice(0, 10);
+    loadActivity();
+  }
+  function actParams() {
+    const p = new URLSearchParams();
+    const add = (k, id) => { const v = aq(id).value.trim(); if (v) p.set(k, v); };
+    add('from', '#seAFrom'); add('to', '#seATo'); add('user', '#seAUser'); add('action', '#seAAction'); add('q', '#seAText');
+    p.set('limit', '1000');
+    return p;
+  }
+  function result(code) {
+    const c = Number(code || 0);
+    if (c && c < 400) return '<span class="se-ok">ok</span>';
+    if (c === 401 || c === 403) return `<span class="se-ref">refused</span>`;
+    if (c >= 400 && c < 500) return `<span class="se-ref">rejected (${c})</span>`;
+    return c ? `<span class="se-err">error (${c})</span>` : '';
+  }
+  async function resetActivity(btn) {
+    const m = aq('[data-se=actmsg]');
+    btn.disabled = true;
+    btn.textContent = 'Resetting...';
+    try {
+      const d = await call('/api/security/activity/reset', { confirm: true });
+      await new Promise((r) => setTimeout(r, 1200));   // the "Reset activity log" entry is written in the background
+      await loadActivity();                            // refresh the list
+      m.className = 'se-msg ok';
+      m.textContent = `Activity log reset: ${Number(d.removed || 0).toLocaleString()} entries removed. The reset itself is the first new entry.`;
+    } catch (e) {
+      m.className = 'se-msg error'; m.textContent = `Not reset: ${e.message || e}`;
+    } finally {
+      btn.disabled = false; btn.textContent = '↺ Reset log'; btn.classList.remove('armed');
+    }
+  }
+
+  async function loadActivity() {
+    const box = aq('[data-se=act]'), m = aq('[data-se=actmsg]');
+    m.className = 'se-msg'; m.textContent = 'Loading the activity log...';
+    try {
+      const res = await fetch('/api/security/activity?' + actParams().toString());
+      const d = await res.json().catch(() => ({}));
+      const sel = aq('#seAAction');
+      if (d.actions && sel.options.length <= 1) {
+        sel.innerHTML = '<option value="">All actions</option>' + d.actions.map((a) => `<option>${esc(a)}</option>`).join('');
+      }
+      const us = aq('#seAUser');
+      if (d.users) {                                   // keep the choice, add new names
+        const keep = us.value;
+        us.innerHTML = '<option value="">All users</option>' + d.users.map((u) => `<option>${esc(u)}</option>`).join('');
+        if (keep && d.users.includes(keep)) us.value = keep;
+      }
+      if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+      const rows = d.rows || [];
+      m.textContent = rows.length ? `${rows.length.toLocaleString()} entr${rows.length === 1 ? 'y' : 'ies'}${rows.length >= 1000 ? ' (the newest 1,000 - narrow the filters or download the CSV)' : ''}.` : 'No activity for these filters.';
+      box.innerHTML = rows.length ? `<div class="se-actwrap"><table class="se-act"><thead><tr><th>Time</th><th>User</th><th>Action</th>
+        <th>Site / customer</th><th>File / report</th><th>Run</th><th>Result</th><th>Detail</th><th>IP</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr>
+          <td class="nw">${esc(r.At || '')}</td>
+          <td class="nw"><b>${esc(r.UserName || '-')}</b><span class="se-sub">${esc(r.RoleName || '')}</span></td>
+          <td>${esc(r.Action || '')}<span class="se-sub">${esc(r.Area || '')}</span></td>
+          <td>${esc(r.SiteName || '')}<span class="se-sub">${esc([r.Customer, r.SensorName].filter(Boolean).join(' · '))}</span></td>
+          <td>${esc(r.FileName || '')}<span class="se-sub">${esc(r.ReportName || '')}</span></td>
+          <td class="nw">${r.AnalysisRunId ? '#' + esc(r.AnalysisRunId) : ''}</td>
+          <td class="nw">${result(r.StatusCode)}<span class="se-sub">${r.DurationMs != null ? esc(r.DurationMs) + ' ms' : ''}</span></td>
+          <td>${esc(r.Detail || '')}</td>
+          <td class="nw">${esc(r.IpAddress || '')}</td></tr>`).join('')}
+        </tbody></table></div>` : '';
+    } catch (e) {
+      m.className = 'se-msg error'; m.textContent = `Activity log not available: ${e.message || e}`; box.innerHTML = '';
+    }
+  }
+
   function draw(users) {
     const box = q('[data-se=list]');
     if (!users.length) { box.innerHTML = '<p class="se-intro">No users yet - add the first one above.</p>'; return; }
     box.innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>User name</th><th>Name / email</th><th>Role</th>
-      <th>Pages (clients)</th><th>Active</th><th>Last sign-in (UTC)</th><th></th></tr></thead><tbody>
+      <th>Pages and customers (clients)</th><th>Active</th><th>Last sign-in (UTC)</th><th></th></tr></thead><tbody>
       ${users.map((u) => `<tr data-id="${u.AppUserId}" class="${u.IsActive ? '' : 'off'}">
         <td><b>${esc(u.UserName)}</b><span class="se-changed" title="${esc(u.UpdatedBy || u.CreatedBy || '')}">changed ${esc(u.UpdatedAt || u.CreatedAt || '')}</span></td>
         <td><input type="text" data-k="display_name" maxlength="120" placeholder="Name" value="${esc(u.DisplayName || '')}">
           <input type="email" data-k="email" maxlength="254" placeholder="Email" value="${esc(u.Email || '')}" style="margin-top:6px"></td>
         <td>${roleSelect(u.RoleName)}</td>
-        <td>${pagesBox(u.AllowedTabs)}<span class="se-all">Admin: every page</span></td>
+        <td>${pagesBox(u.AllowedTabs)}${custBox(u.Customers)}<span class="se-all">Admin: every page and all data</span></td>
         <td><input type="checkbox" data-k="active" ${u.IsActive ? 'checked' : ''}></td>
         <td>${esc(u.LastLoginAt || '-')}</td>
         <td><div class="se-btns"><button type="button" class="secondary" data-act="save">Save</button>
-          <button type="button" class="secondary" data-act="pw">New password</button></div></td></tr>`).join('')}
+          <button type="button" class="secondary" data-act="pw" title="Set a new password for this user">Password</button></div></td></tr>`).join('')}
       </tbody></table></div>`;
     box.querySelectorAll('tr[data-id]').forEach((tr) => {
       const id = tr.dataset.id;
@@ -223,12 +398,14 @@
       user_name: q('#seName').value.trim(), display_name: q('#seDisplay').value.trim(),
       email: q('#seEmail').value.trim(), role: q('#seRole').value, password: q('#sePw').value,
       tabs: pagesOf(q('[data-se=addpagesbox]')),
+      customers: custsOf(q('[data-se=addpagesbox]')),
     };
     btn.disabled = true;
     try {
       const d = await call('/api/security/users', body);
       ['#seName', '#seDisplay', '#seEmail', '#sePw'].forEach((s) => { q(s).value = ''; });
-      msg(`Added ${d.user.UserName} (${d.user.RoleName}${d.user.RoleName === 'client' ? ': ' + pageNames(d.user.AllowedTabs) : ''}).`, 'ok');
+      msg(`Added ${d.user.UserName} (${d.user.RoleName}${d.user.RoleName === 'client' ? ': ' + pageNames(d.user.AllowedTabs) + '; ' + custNames(d.user.Customers) : ''}).`, 'ok');
+      const ab2 = q('[data-se=addpagesbox]'); ab2.innerHTML = ''; 
       load();
     } catch (e) { msg(`Not added: ${e.message || e}`, 'error'); }
     finally { btn.disabled = false; }
@@ -241,11 +418,16 @@
         role: v('role').value, active: v('active').checked,
         display_name: v('display_name').value, email: v('email').value,
         tabs: v('role').value === 'client' ? pagesOf(v('pages')) : null,
+        customers: v('role').value === 'client' ? custsOf(v('customers')) : null,
       });
-      msg(`Saved ${d.user.UserName}: ${d.user.RoleName}${d.user.RoleName === 'client' ? ' (' + pageNames(d.user.AllowedTabs) + ')' : ''}, ` +
+      msg(`Saved ${d.user.UserName}: ${d.user.RoleName}${d.user.RoleName === 'client' ? ' (' + pageNames(d.user.AllowedTabs) + '; ' + custNames(d.user.Customers) + ')' : ''}, ` +
         `${d.user.IsActive ? 'active' : 'disabled'}. A signed-in user gets the change within 5 minutes.`, 'ok');
       load();
     } catch (e) { msg(`Not saved: ${e.message || e}`, 'error'); load(); }
+  }
+
+  function custNames(list) {
+    return list && list.length ? 'customers ' + list.join(', ') : 'own runs only';
   }
 
   function pageNames(keys) {
@@ -263,7 +445,7 @@
     } catch (e) { msg(`Password not changed: ${e.message || e}`, 'error'); }
   }
 
-  window.TAL_security = { build };
+  window.TAL_security = { build, buildActivity };
   function start() { addTab(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

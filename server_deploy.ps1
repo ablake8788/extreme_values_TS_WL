@@ -27,7 +27,8 @@ param(
     [string]$Source   = "\\tsclient\C\deploy_TS_WL",
     [string]$Work     = "C:\download_TS_WL",
     [string]$Folder   = "",
-    [string]$Domain   = "SET-TS-WL-DOMAIN",
+    [string]$Domain   = "titaniumanalyses.com",
+    [string]$SiteFolder = "app.titaniumanalyses.com",   # IIS / Plesk site folder (kept its old name; answers for titaniumanalyses.com)
     [string]$AppDir   = "C:\apps\extreme_values_TS_WL",
     [string]$Backups  = "C:\apps\backups",
     [string]$TaskName = "ExtremeValuesTSWL",
@@ -68,7 +69,7 @@ if (-not $admin) {
     $self = Join-Path $Folder "server_deploy.ps1"
     if (-not (Test-Path $self)) { Copy-Item $PSCommandPath $self -Force }
     Write-Host "Opening an Administrator window for the deploy - answer Yes when Windows asks." -ForegroundColor Yellow
-    $argsList = "-NoExit -ExecutionPolicy Bypass -File `"$self`" -Folder `"$Folder`" -Domain `"$Domain`" -AppDir `"$AppDir`""
+    $argsList = "-NoExit -ExecutionPolicy Bypass -File `"$self`" -Folder `"$Folder`" -Domain `"$Domain`" -SiteFolder `"$SiteFolder`" -AppDir `"$AppDir`""
     if ($NoBackup) { $argsList += " -NoBackup" }
     if ($NoDbUpgrade) { $argsList += " -NoDbUpgrade" }
     Start-Process powershell.exe -Verb RunAs -ArgumentList $argsList
@@ -116,7 +117,7 @@ function Ensure-IIS {
         if ($s.Status -ne "Running") { Start-Service $svc; Info "started $svc" }
         Ok "$svc running"
     }
-    $site = "C:\Inetpub\vhosts\$Domain\httpdocs\web.config"
+    $site = "C:\Inetpub\vhosts\$SiteFolder\httpdocs\web.config"
     $src  = Join-Path $AppDir "iis\web.config"
     $hasRule = (Test-Path $site) -and (Select-String $site -Pattern "127.0.0.1:$Port" -Quiet)
     if (-not $hasRule -and (Test-Path $src)) {
@@ -158,7 +159,7 @@ try:
         print('OFF history is switched off on this server'); raise SystemExit
     cn = connect(s); cur = cn.cursor()
     n = cur.execute("SELECT COUNT(*) FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id WHERE s.name IN ('ta','stg')").fetchone()[0]
-    print(('OK' if n >= 14 else 'BAD'), 'history database', s.server, s.database, '-', n, 'of 14 tables')
+    print(('OK' if n >= 18 else 'BAD'), 'history database', s.server, s.database, '-', n, 'of 18 tables (version 1.8)')
 except SystemExit:
     pass
 except Exception as e:
@@ -238,7 +239,7 @@ Remove-Item Env:APP_MODE -ErrorAction SilentlyContinue
 Push-Location $Folder
 $global:LASTEXITCODE = 0
 try {
-    & $deployer -Domain $Domain -ZipPath $zip -AppDir $AppDir
+    & $deployer -Domain $Domain -SiteFolder $SiteFolder -ZipPath $zip -AppDir $AppDir
     $deployCode = $LASTEXITCODE
 } catch {
     Bad "deploy_windows_server.ps1 error: $($_.Exception.Message)"

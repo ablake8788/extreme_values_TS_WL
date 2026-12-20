@@ -17,7 +17,7 @@ param(
     [switch]$SkipServer,
     [switch]$Pull,
     [string]$Commit = "",
-    [string]$Domain = "SET-TS-WL-DOMAIN",
+    [string]$Domain = "titaniumanalyses.com",
     [string]$ZipFolder = "C:\Users\ablak\MorrisAutoGroup Dropbox\Alexander Blake\MorrisUniversalAutoGroup\ara\ara\Ange\projects\ara\Titanium Intelligent Solution\Titanium Analytics\working\unzip"
 )
 

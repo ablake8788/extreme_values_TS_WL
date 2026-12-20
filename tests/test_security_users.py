@@ -16,7 +16,8 @@ KEYS = ["APP_MODE", "APP_PASSWORD", "APP_PASSWORD_HASH", "APP_SECRET_KEY", "APP_
         "APP_SECURE_COOKIES", "APP_CONFIG_LOCAL", "APP_CLIENT_PASSWORD"]
 
 USERS = {
-    "maria": {"AppUserId": 7, "UserName": "maria", "RoleName": "client", "IsActive": True, "pw": "maria-password-1"},
+    "maria": {"AppUserId": 7, "UserName": "maria", "RoleName": "client", "IsActive": True, "pw": "maria-password-1",
+              "Customers": ["La-Z-Boy"]},
     "boss": {"AppUserId": 8, "UserName": "boss", "RoleName": "admin", "IsActive": True, "pw": "boss-password-1"},
     "tsonly": {"AppUserId": 9, "UserName": "tsonly", "RoleName": "client", "IsActive": True, "pw": "ts-password-11",
                "AllowedTabs": ["analysis", "history"]},
@@ -42,6 +43,7 @@ def env(monkeypatch, tmp_path):
         return next(({k: v for k, v in u.items() if k != "pw"} for u in users.values() if u["AppUserId"] == uid), None)
 
     monkeypatch.setattr(user_store, "enabled", lambda: True)
+    monkeypatch.setattr(user_store, "exists", lambda name: name in users)
     monkeypatch.setattr(user_store, "authenticate", authenticate)
     monkeypatch.setattr(user_store, "get_user", get_user)
     yield users
@@ -89,6 +91,7 @@ def test_database_down_still_lets_the_config_admin_in(monkeypatch):
     def down(*a):
         raise UserStoreError("database down")
     monkeypatch.setattr(user_store, "authenticate", down)
+    monkeypatch.setattr(user_store, "exists", down)
     c = app_client(monkeypatch)
     assert login(c, "maria", "maria-password-1").status_code == 401
     assert login(c, "", "s3cret-pass").status_code == 302
@@ -203,3 +206,77 @@ def test_tabs_are_checked():
         user_store._check_tabs([])
     assert user_store.tabs_list(None) == list(user_store.CLIENT_TABS)
     assert user_store.tabs_list("wl_history,wl_analysis") == ["wl_analysis", "wl_history"]
+
+
+# ------------------------------------------------------------------ sign-in order and customers (per-client data)
+def test_database_user_name_never_takes_the_config_password(monkeypatch):
+    c = app_client(monkeypatch)
+    r = login(c, "maria", "s3cret-pass")                      # the admin password from config.local.ini
+    assert r.status_code == 401
+    assert login(c, "somebody-else", "s3cret-pass").status_code == 302   # any other name: still the admin password
+
+
+def test_client_customers_in_the_session(monkeypatch):
+    c = app_client(monkeypatch)
+    login(c, "maria", "maria-password-1")
+    with c.session_transaction() as s:
+        assert s["tal_customers"] == ["La-Z-Boy"]
+
+
+def test_scope_allows():
+    from app.security import scope_allows
+    sc = {"customers": ["La-Z-Boy"], "user": "maria"}
+    assert scope_allows(None, "Anyone", "x")
+    assert scope_allows(sc, " la-z-boy ", "boss")               # their customer (case, spaces)
+    assert scope_allows(sc, "Other Co", "maria")                # saved by themselves
+    assert not scope_allows(sc, "Other Co", "boss")
+    assert not scope_allows(sc, None, None)
+    assert not scope_allows({"customers": [], "user": ""}, None, "")
+
+
+def test_client_cannot_open_another_customers_run(monkeypatch):
+    from app.services import history_reader as hr
+    monkeypatch.setattr(hr, "allowed_run_ids", lambda ids: {i for i in ids if i == 5})
+    c = app_client(monkeypatch)
+    login(c, "maria", "maria-password-1")
+    assert c.get("/api/history/runs/6/periods").status_code == 403
+    assert c.get("/api/history/runs/5/periods").status_code != 403
+    assert c.post("/api/history/runs/6/report", json={}).status_code == 403
+    assert c.post("/api/history/summary-chart", json={"run_ids": [5, 6]}).status_code == 403
+    assert c.post("/api/history/summary-chart", json={"run_ids": [5]}).status_code != 403
+    assert c.post("/api/summary/generate", json={"runs": [6]}).status_code == 403
+
+
+def test_admin_is_not_limited(monkeypatch):
+    from app.services import history_reader as hr
+    monkeypatch.setattr(hr, "allowed_run_ids", lambda ids: set())
+    c = app_client(monkeypatch)
+    login(c, "boss", "boss-password-1")
+    assert c.get("/api/history/runs/6/periods").status_code != 403
+
+
+def test_client_cannot_open_another_customers_summary(monkeypatch):
+    from app.services import summary_store as st
+    owners = {1: ("La-Z-Boy", "boss"), 2: ("Other Co", "boss"), 3: ("Other Co", "maria")}
+    monkeypatch.setattr(st, "owner", lambda sid: owners.get(sid))
+    c = app_client(monkeypatch)
+    login(c, "maria", "maria-password-1")
+    assert c.get("/api/summary/2").status_code == 403
+    assert c.post("/api/summary/2/file/docx").status_code == 403
+    assert c.get("/api/summary/1").status_code != 403
+    assert c.get("/api/summary/3").status_code != 403              # saved by maria herself
+    assert c.get("/api/summary/9").status_code == 403              # not there
+
+
+def test_history_sql_scope(monkeypatch):
+    from app.services import history_reader as hr
+    monkeypatch.setattr(hr, "schema_v12", lambda: True)
+    app = app_client(monkeypatch).application
+    with app.test_request_context("/"):
+        from flask import session
+        assert hr._scope() == ("", ())                              # not signed in / admin: no limit
+        session.update(tal_auth=True, tal_role="client", tal_user="maria", tal_customers=["La-Z-Boy", "Acme"])
+        sql, params = hr._scope()
+        assert "se.Customer" in sql and "ar.RunBy = ?" in sql and params == ("la-z-boy", "acme", "maria")
+        session["tal_customers"] = []
+        assert hr._scope() == (" AND ar.RunBy = ?", ("maria",))

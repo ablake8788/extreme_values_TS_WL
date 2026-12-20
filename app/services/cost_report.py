@@ -179,7 +179,7 @@ def build_docx(res: dict, location: str = "") -> bytes:
     flt = ", ".join(f"{k} = {' / '.join(v) if isinstance(v, (list, tuple)) else v}" for k, v in (res.get("filters") or {}).items())
     _p(doc, f"Period {res['period_start']} to {res['period_end']} ({res['days']:,.0f} days)  ·  Source {res.get('source_file', '')}"
        + (f"  ·  {flt}" if flt else ""), 9, MUTED, after=2)
-    _p(doc, f"Prepared {datetime.now():%Y-%m-%d %H:%M} by the Extreme & Change Analytics Lab TS & WL", 9, MUTED, italic=True, after=12)
+    _p(doc, f"Prepared {datetime.now():%Y-%m-%d %H:%M} by the Extreme & Change Analytics Lab", 9, MUTED, italic=True, after=12)
 
     _h(doc, "1. Summary")
     if wl:

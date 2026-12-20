@@ -1,5 +1,5 @@
 /*
- * summary.js - the "Analytics TS & WL Summary" tab (after the TS and WL tabs): a self-contained report
+ * summary.js - the "Analytics Summary" tab (after the TS and WL tabs): a self-contained report
  * generator for management, and the list of saved summary reports.
  *
  *   1. Report settings   From / To (data period of the report, and the dates of the saved-reports list),
@@ -173,7 +173,7 @@
     panel.id = 'summaryPanel';
     main.appendChild(panel);
     panel.innerHTML = `
-      <h2>Analytics TS &amp; WL Summary</h2>
+      <h2>Analytics Summary</h2>
       <p class="su-intro">A management report on the time series (TS) and water leak (WL) analytics: speed, page loading,
         scale, calculation accuracy, detection quality, cost and savings, and security, rated against industry references,
         with an executive summary and recommendations. Build it from the analyses already run in this app, from a file

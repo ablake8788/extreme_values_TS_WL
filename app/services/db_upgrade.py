@@ -9,6 +9,8 @@ so a deploy does not need the database tool.
                        1.4  database/reports/05_cost_results_v1_4.sql     (ta.CostResult + views)
                        1.5  database/reports/06_security_users_v1_5.sql   (ta.AppUser: sign-ins and roles)
                        1.6  database/reports/07_client_pages_v1_6.sql     (ta.AppUser.AllowedTabs: client pages)
+                       1.7  database/reports/08_client_customers_v1_7.sql (ta.AppUserCustomer: client customers)
+                       1.8  database/reports/09_activity_log_v1_8.sql     (ta.ActivityLog: who did what)
                      The scripts only add objects and are safe to run again.
   backfill()         fills ta.CostResult for runs saved before it existed (missing only)
 
@@ -46,6 +48,8 @@ OBJECTS = [
     ("ta.usp_LoadRawReadings", "P"), ("ta.usp_LoadAnalysisResults", "P"),
     ("ta.AppUser", "U"), ("ta.AppUserAudit", "U"), ("ta.vw_AppUser", "V"),
     ("ta.AppUser.AllowedTabs", "C"),          # kind C = a column (table.column)
+    ("ta.AppUserCustomer", "U"), ("ta.vw_AppUserCustomer", "V"),
+    ("ta.ActivityLog", "U"), ("ta.vw_ActivityLog", "V"),
 ]
 
 # columns that mark versions 1.1 and 1.2 (not upgraded automatically)
@@ -61,6 +65,10 @@ UPGRADES = [
      [("ta.AppUser", "U"), ("ta.AppUserAudit", "U"), ("ta.vw_AppUser", "V")]),
     ("1.6", "database/reports/07_client_pages_v1_6.sql",
      [("ta.AppUser.AllowedTabs", "C")]),
+    ("1.7", "database/reports/08_client_customers_v1_7.sql",
+     [("ta.AppUserCustomer", "U"), ("ta.vw_AppUserCustomer", "V")]),
+    ("1.8", "database/reports/09_activity_log_v1_8.sql",
+     [("ta.ActivityLog", "U"), ("ta.vw_ActivityLog", "V")]),
 ]
 
 _GO = re.compile(r"^\s*GO\s*;?\s*(?:--.*)?$", re.I | re.M)
@@ -124,7 +132,7 @@ def check(cur, say=print) -> list[str]:
     if missing:
         say(f"BAD  database objects: {len(OBJECTS) - len(objs)} of {len(OBJECTS)} present; missing: {', '.join(missing)}")
     else:
-        say(f"OK   database objects: all {len(OBJECTS)} present (version 1.6)")
+        say(f"OK   database objects: all {len(OBJECTS)} present (version 1.8)")
     return missing
 
 

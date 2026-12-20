@@ -75,7 +75,7 @@ def runs():
         v12 = hr.schema_v12()
         extra = "se.Customer, se.NetworkId, se.SensorExternalId, se.SensorCategory, " if v12 else ""
         rows = hr._query(
-            "SELECT TOP (1000) ar.AnalysisRunId, ar.RunAtUtc, ar.ValueColumn, ar.BaselineMethod, si.SiteName, "
+            "SELECT TOP (1000) ar.AnalysisRunId, ar.RunAtUtc, ar.RunBy, ar.ValueColumn, ar.BaselineMethod, si.SiteName, "
             f"se.ChannelName, sf.FileName, {extra}"
             "x.Readings, x.FirstReading, x.LastReading "
             "FROM ta.AnalysisRun AS ar "
@@ -90,14 +90,17 @@ def runs():
         return _read_error(exc)
     cust = (request.args.get("customer") or "").strip().lower()
     site = (request.args.get("site") or "").strip().lower()
-    from app.security import client_kinds
+    from app.security import client_kinds, client_scope, scope_allows
     kinds = client_kinds()                     # a TS-only or WL-only client sees only those runs
+    scope = client_scope()                     # a client sees only their customers' runs and their own
     out = []
     for r in rows:
         d = hr._row(r)
         d["RunAt"] = hr._local(r.get("RunAtUtc"))
         d["kind"] = kind_of(d.get("ValueColumn") or "")
         if str(d["kind"]).lower() not in kinds:
+            continue
+        if not scope_allows(scope, d.get("Customer"), d.get("RunBy")):
             continue
         if cust and cust not in str(d.get("Customer") or "").lower():
             continue
@@ -158,7 +161,7 @@ def generate():
         return _err(f"Could not build the summary: {exc}", 500)
     import re
     where = re.sub(r"[^A-Za-z0-9]+", "_", (summary.get("site") or summary.get("customer") or "all").split(" +")[0])[:40]
-    base = f"Analytics_TS_WL_Summary_{where.strip('_') or 'all'}"
+    base = f"Analytics_Summary_{where.strip('_') or 'all'}"
     tag = ar.period_tag(summary.get("period_start") or None, summary.get("period_end") or None)
     base = f"{base}_{tag}" if tag else base
     try:
@@ -217,6 +220,9 @@ def list_saved():
                                a.get("q"), sim)
     except Exception as exc:
         return _store_error(exc)
+    from app.security import client_scope, scope_allows
+    scope = client_scope()                     # a client sees only their customers' summaries and their own
+    rows = [r for r in rows if scope_allows(scope, r.get("Customer"), r.get("GeneratedBy"))]
     return jsonify({"reports": rows})
 
 

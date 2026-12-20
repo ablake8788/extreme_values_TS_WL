@@ -122,7 +122,7 @@
       <button type="button" role="tab" data-tab="wl_history" aria-selected="false" title="Water leak">WL History</button>
       <button type="button" role="tab" data-tab="wl_utility" aria-selected="false" title="Water leak">WL Utility</button>
       <span class="tal-tab-sep" aria-hidden="true"></span>
-      <button type="button" role="tab" data-tab="summary" aria-selected="false" title="Management report on the TS and WL analytics">Analytics TS &amp; WL Summary</button>`;
+      <button type="button" role="tab" data-tab="summary" aria-selected="false" title="Management report on the analytics">Analytics Summary</button>`;
     main.insertBefore(bar, main.firstChild);
     panel = document.createElement('section');
     panel.className = 'panel';
@@ -144,6 +144,8 @@
     if (tab === 'summary' && window.TAL_summary) window.TAL_summary.build();   // summary.js
     document.body.classList.toggle('tal-tab-security', tab === 'security');
     if (tab === 'security' && window.TAL_security) window.TAL_security.build();   // security_admin.js (admins)
+    document.body.classList.toggle('tal-tab-activity', tab === 'activity');
+    if (tab === 'activity' && window.TAL_security) window.TAL_security.buildActivity();   // Activity log tab (admins)
     document.querySelectorAll('#talTabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     try { sessionStorage.setItem('talTab', tab); } catch (e) { /* storage off */ }
     if (hist && !built) build();
@@ -747,11 +749,11 @@
     tabs();
     let tab = 'analysis';
     try { tab = sessionStorage.getItem('talTab') || 'analysis'; } catch (e) { /* storage off */ }
-    if (tab === 'security' && !window.TAL_security) tab = 'analysis';   // client, or the tab is not there
+    if ((tab === 'security' || tab === 'activity') && !window.TAL_security) tab = 'analysis';   // client, or the tab is not there
     if (window.TAL_ROLE === 'client' && (tab === 'utility' || tab === 'wl_utility')) tab = 'analysis';   // not for clients
     const pages = window.TAL_ROLE === 'client' && Array.isArray(window.TAL_TABS) ? window.TAL_TABS : null;
     if (pages && pages.length && !pages.includes(tab)) tab = pages[0];   // the client's first page (TS, WL or both)
-    if (tab === 'history' || tab === 'utility' || tab === 'summary' || tab === 'security' || WL_TABS.includes(tab)) show(tab);
+    if (tab === 'history' || tab === 'utility' || tab === 'summary' || tab === 'security' || tab === 'activity' || WL_TABS.includes(tab)) show(tab);
   }
   function startWlHistory() {
     css();

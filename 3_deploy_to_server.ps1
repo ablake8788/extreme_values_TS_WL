@@ -16,7 +16,7 @@
 # The deploy log is in the server's C:\download_TS_WL\deploy_<time>\deploy_log.txt.
 
 param([string]$Source = "\\tsclient\C\download_TS_WL",
-      [string]$Domain = "SET-TS-WL-DOMAIN",
+      [string]$Domain = "titaniumanalyses.com",
       [string]$AppDir = "C:\apps\extreme_values_TS_WL",
       [switch]$Yes,
       [switch]$NoDbUpgrade)

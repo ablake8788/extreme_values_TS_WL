@@ -59,7 +59,7 @@ def test_generate_summary_word_excel(tmp_path, monkeypatch):
     from docx import Document
     text = "\n".join(p.text for p in Document(io.BytesIO(blob)).paragraphs)
     for h in ("Executive summary", "1. Scorecard against industry references", "2. What was tested and how",
-              "3. Speed of TS and WL", "4. Page loading and responsiveness", "5. Scale, memory and data volume",
+              "3. Speed of the analyses", "4. Page loading and responsiveness", "5. Scale, memory and data volume",
               "6. Accuracy and detection quality", "7. Cost and savings figures",
               "8. Reliability, security and maintainability", "9. Recommendations", "10. Limits of this review and sources"):
         assert h in text, h

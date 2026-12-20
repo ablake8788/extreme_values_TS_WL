@@ -6,7 +6,8 @@ Made by database/reports/06_security_users_v1_5.sql (db_upgrade version 1.5).
 Roles:  admin   everything, including the Security tab where users are managed
         client  the analytics and all its reports, without the admin and maintenance
                 parts (security.py CLIENT_BLOCKED / CLIENT_HIDDEN), and only the tab pages
-                the admin chose for them (AllowedTabs, version 1.6): TS, WL or both
+                the admin chose for them (AllowedTabs, version 1.6): TS, WL or both, and only the
+                data of their customers (ta.AppUserCustomer, version 1.7) plus the runs they saved
 
 Only password hashes are stored (werkzeug), never the password. The admin and client
 passwords in config.local.ini keep working next to these users, so the app can always
@@ -28,7 +29,7 @@ CLIENT_TABS = {
     "history": "TS History",
     "wl_analysis": "WL Analysis",
     "wl_history": "WL History",
-    "summary": "Analytics TS & WL Summary",
+    "summary": "Analytics Summary",
 }
 MIN_PASSWORD = 10
 _NAME = re.compile(r"^[A-Za-z0-9._@-]{3,80}$")
@@ -68,6 +69,9 @@ def _ready(cur) -> None:
                              ".venv\\Scripts\\python.exe -m app.services.db_upgrade (version 1.6).")
     if cur.execute("SELECT COL_LENGTH(N'ta.AppUser', N'AllowedTabs')").fetchone()[0] is None:
         raise UserStoreError("The database needs version 1.6 (client pages, ta.AppUser.AllowedTabs). Run "
+                             ".venv\\Scripts\\python.exe -m app.services.db_upgrade.")
+    if cur.execute("SELECT OBJECT_ID(N'ta.AppUserCustomer', N'U')").fetchone()[0] is None:
+        raise UserStoreError("The database needs version 1.7 (client customers, ta.AppUserCustomer). Run "
                              ".venv\\Scripts\\python.exe -m app.services.db_upgrade.")
 
 
@@ -121,6 +125,62 @@ def _row(r) -> dict:
     return d
 
 
+def _customers_of(cur, user_ids) -> dict:
+    """{user id: [customer, ...]} for these users."""
+    ids = [int(i) for i in user_ids]
+    if not ids:
+        return {}
+    out = {i: [] for i in ids}
+    marks = ", ".join("?" * len(ids))
+    for uid, cust in cur.execute(f"SELECT AppUserId, Customer FROM ta.AppUserCustomer WHERE AppUserId IN ({marks}) "
+                                 "ORDER BY Customer", *ids).fetchall():
+        out.setdefault(uid, []).append(cust)
+    return out
+
+
+def _with_customers(cur, users: list[dict]) -> list[dict]:
+    cs = _customers_of(cur, [u["AppUserId"] for u in users])
+    for u in users:
+        u["Customers"] = cs.get(u["AppUserId"], [])
+    return users
+
+
+def _check_customers(customers):
+    """None = leave as it is; a list of customer names -> cleaned, without duplicates."""
+    if customers is None:
+        return None
+    if isinstance(customers, str):
+        customers = customers.split("\n")
+    seen, out = set(), []
+    for c in customers:
+        c = str(c or "").strip()[:200]
+        if c and c.lower() not in seen:
+            seen.add(c.lower())
+            out.append(c)
+    return out
+
+
+def _set_customers(cur, user_id: int, customers: list[str], by: str) -> None:
+    cur.execute("DELETE FROM ta.AppUserCustomer WHERE AppUserId = ?", int(user_id))
+    for c in customers:
+        cur.execute("INSERT INTO ta.AppUserCustomer (AppUserId, Customer, AddedBy) VALUES (?, ?, ?)",
+                    int(user_id), c, _clean(by, 80))
+
+
+def customer_names() -> list[str]:
+    """The customers in the history database (ta.Sensor.Customer), to choose from on the Security tab."""
+    cn = _connect()
+    try:
+        cur = cn.cursor()
+        if cur.execute("SELECT COL_LENGTH(N'ta.Sensor', N'Customer')").fetchone()[0] is None:
+            return []
+        return [r[0] for r in cur.execute("SELECT DISTINCT LTRIM(RTRIM(Customer)) FROM ta.Sensor "
+                                          "WHERE Customer IS NOT NULL AND LTRIM(RTRIM(Customer)) <> '' "
+                                          "ORDER BY 1").fetchall()]
+    finally:
+        cn.close()
+
+
 def _audit(cur, user_id, user_name: str, action: str, by: str, detail: str = "") -> None:
     cur.execute("INSERT INTO ta.AppUserAudit (AppUserId, UserName, Action, Detail, DoneBy) VALUES (?, ?, ?, ?, ?)",
                 user_id, user_name[:80], action[:30], (detail or None) and detail[:400], (by or "")[:80] or None)
@@ -165,7 +225,7 @@ def list_users() -> list[dict]:
     try:
         cur = cn.cursor()
         _ready(cur)
-        return [_row(r) for r in cur.execute(_SELECT + " ORDER BY UserName").fetchall()]
+        return _with_customers(cur, [_row(r) for r in cur.execute(_SELECT + " ORDER BY UserName").fetchall()])
     finally:
         cn.close()
 
@@ -176,7 +236,22 @@ def get_user(user_id: int) -> dict | None:
         cur = cn.cursor()
         _ready(cur)
         r = cur.execute(_SELECT + " WHERE AppUserId = ?", int(user_id)).fetchone()
-        return _row(r) if r else None
+        return _with_customers(cur, [_row(r)])[0] if r else None
+    finally:
+        cn.close()
+
+
+def exists(user_name: str) -> bool:
+    """Is there a user with this name (active or not)? Then only that user's own password may sign in with it."""
+    user_name = str(user_name or "").strip()
+    if not user_name or len(user_name) > 80:
+        return False
+    cn = _connect()
+    try:
+        cur = cn.cursor()
+        if cur.execute("SELECT OBJECT_ID(N'ta.AppUser', N'U')").fetchone()[0] is None:
+            return False
+        return cur.execute("SELECT 1 FROM ta.AppUser WHERE UserName = ?", user_name).fetchone() is not None
     finally:
         cn.close()
 
@@ -200,7 +275,7 @@ def authenticate(user_name: str, password: str) -> dict | None:
                 _audit(cur, r[0], r[1], "login-failed", r[1], "inactive user" if ok else "wrong password")
                 cn.commit()
             return None
-        user = _row(r[:-1])
+        user = _with_customers(cur, [_row(r[:-1])])[0]
         cur.execute("UPDATE ta.AppUser SET LastLoginAt = SYSUTCDATETIME() WHERE AppUserId = ?", user["AppUserId"])
         _audit(cur, user["AppUserId"], user["UserName"], "login", user["UserName"])
         cn.commit()
@@ -211,7 +286,7 @@ def authenticate(user_name: str, password: str) -> dict | None:
 
 # ------------------------------------------------------------------ changes (Security tab)
 def create_user(user_name: str, password: str, role: str, display_name: str = "", email: str = "",
-                by: str = "", tabs=None) -> dict:
+                by: str = "", tabs=None, customers=None) -> dict:
     user_name = str(user_name or "").strip()
     if not _NAME.match(user_name):
         raise UserStoreError("User name: 3 to 80 letters, digits or . _ @ - (no spaces).")
@@ -219,6 +294,7 @@ def create_user(user_name: str, password: str, role: str, display_name: str = ""
     pw = _check_password(password)
     display, mail = _clean(display_name, 120), _check_email(email)
     allowed = _check_tabs(tabs) or None                       # None / "" = all pages
+    custs = _check_customers(customers) or []
     cn = _connect()
     try:
         cur = cn.cursor()
@@ -229,9 +305,12 @@ def create_user(user_name: str, password: str, role: str, display_name: str = ""
             "INSERT INTO ta.AppUser (UserName, DisplayName, Email, RoleName, PasswordHash, CreatedBy, AllowedTabs) "
             "OUTPUT INSERTED.AppUserId VALUES (?, ?, ?, ?, ?, ?, ?)",
             user_name, display, mail, role, generate_password_hash(pw), _clean(by, 80), allowed).fetchone()[0]
-        _audit(cur, new_id, user_name, "create", by, f"role {role}, pages {allowed or 'all'}")
+        if role == "client" and custs:
+            _set_customers(cur, new_id, custs, by)
+        _audit(cur, new_id, user_name, "create", by, f"role {role}, pages {allowed or 'all'}"
+               + (f", customers {', '.join(custs)}" if role == "client" else ""))
         cn.commit()
-        return _row(cur.execute(_SELECT + " WHERE AppUserId = ?", new_id).fetchone())
+        return _with_customers(cur, [_row(cur.execute(_SELECT + " WHERE AppUserId = ?", new_id).fetchone())])[0]
     except Exception:
         cn.rollback()
         raise
@@ -240,7 +319,7 @@ def create_user(user_name: str, password: str, role: str, display_name: str = ""
 
 
 def update_user(user_id: int, by: str = "", self_id: int | None = None, **changes) -> dict:
-    """changes: role, active, display_name, email, tabs (only the ones given are changed)."""
+    """changes: role, active, display_name, email, tabs, customers (only the ones given are changed)."""
     cn = _connect()
     try:
         cur = cn.cursor()
@@ -248,8 +327,12 @@ def update_user(user_id: int, by: str = "", self_id: int | None = None, **change
         r = cur.execute(_SELECT + " WHERE AppUserId = ?", int(user_id)).fetchone()
         if not r:
             raise UserStoreError("That user does not exist (any more).")
-        old = _row(r)
+        old = _with_customers(cur, [_row(r)])[0]
         sets, args, notes = [], [], []
+        new_custs = _check_customers(changes.get("customers"))
+        if new_custs is not None and sorted(c.lower() for c in new_custs) != sorted(c.lower() for c in old["Customers"]):
+            _set_customers(cur, old["AppUserId"], new_custs, by)
+            notes.append("customers " + (", ".join(new_custs) or "none (own runs only)"))
         if "role" in changes and changes["role"] is not None:
             role = _check_role(changes["role"])
             if role != old["RoleName"]:
@@ -269,6 +352,12 @@ def update_user(user_id: int, by: str = "", self_id: int | None = None, **change
             if tabs_list(allowed) != old["AllowedTabs"]:
                 sets.append("AllowedTabs = ?"); args.append(allowed or None); notes.append(f"pages {allowed or 'all'}")
         if not sets:
+            if notes:                                   # only the customers changed
+                cur.execute("UPDATE ta.AppUser SET UpdatedAt = SYSUTCDATETIME(), UpdatedBy = ? WHERE AppUserId = ?",
+                            _clean(by, 80), old["AppUserId"])
+                _audit(cur, old["AppUserId"], old["UserName"], "update", by, ", ".join(notes))
+                cn.commit()
+                return _with_customers(cur, [_row(cur.execute(_SELECT + " WHERE AppUserId = ?", old["AppUserId"]).fetchone())])[0]
             return old
         losing_admin = old["RoleName"] == "admin" and old["IsActive"] and (
             any(n.startswith("role admin ->") for n in notes) or "disabled" in notes)
@@ -279,7 +368,7 @@ def update_user(user_id: int, by: str = "", self_id: int | None = None, **change
         cur.execute("UPDATE ta.AppUser SET " + ", ".join(sets) + " WHERE AppUserId = ?", *args)
         _audit(cur, old["AppUserId"], old["UserName"], "update", by, ", ".join(notes))
         cn.commit()
-        return _row(cur.execute(_SELECT + " WHERE AppUserId = ?", old["AppUserId"]).fetchone())
+        return _with_customers(cur, [_row(cur.execute(_SELECT + " WHERE AppUserId = ?", old["AppUserId"]).fetchone())])[0]
     except Exception:
         cn.rollback()
         raise

@@ -17,6 +17,7 @@
 
 param(
     [Parameter(Mandatory = $true)][string]$Domain,
+    [string]$SiteFolder = "",       # IIS / Plesk site folder under C:\Inetpub\vhosts (default: the domain)
     [string]$ZipPath  = (Join-Path $PSScriptRoot "extreme_server.zip"),
     [string]$AppDir   = "C:\apps\extreme_values_TS_WL",
     [string]$Python   = "C:\Python312\python.exe",
@@ -186,7 +187,8 @@ New-Item -ItemType Directory -Force (Split-Path $webConfig) | Out-Null
 </configuration>
 "@ | Set-Content -Path $webConfig -Encoding UTF8
 
-$siteRoot = "C:\Inetpub\vhosts\$Domain\httpdocs"
+if (-not $SiteFolder) { $SiteFolder = $Domain }
+$siteRoot = "C:\Inetpub\vhosts\$SiteFolder\httpdocs"
 if (Test-Path $siteRoot) {
     $existing = Join-Path $siteRoot "web.config"
     if (Test-Path $existing) { Copy-Item $existing "$existing.bak" -Force }

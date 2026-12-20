@@ -299,7 +299,7 @@ def build_docx(s: dict) -> bytes:
     doc.add_heading("2. What was tested and how", level=1)
     _bullets(doc, s["tested"])
 
-    doc.add_heading("3. Speed of TS and WL", level=1)
+    doc.add_heading("3. Speed of the analyses", level=1)
     doc.add_paragraph(s["sections"]["speed_lead"])
     _table(doc, *tb["speed"])
 
@@ -428,7 +428,7 @@ def build_xlsx(s: dict) -> bytes:
                s["lead"]],
           *tb["scorecard"], rating_col=3, widths=[30, 45, 70, 12])
     sheet(wb.create_sheet("Tested"), ["What was tested and how"], ["Item"], [[x] for x in s["tested"]], widths=[140])
-    sheet(wb.create_sheet("Speed"), ["Speed of TS and WL", s["sections"]["speed_lead"]], *tb["speed"],
+    sheet(wb.create_sheet("Speed"), ["Speed of the analyses", s["sections"]["speed_lead"]], *tb["speed"],
           widths=[34, 12, 10, 12, 12, 18, 14])
     sheet(wb.create_sheet("Page loading"), ["Page loading and responsiveness", s["sections"]["page_lead"]], *tb["page"],
           rating_col=3, widths=[34, 20, 26, 12])

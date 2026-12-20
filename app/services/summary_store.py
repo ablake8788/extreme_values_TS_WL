@@ -178,6 +178,13 @@ def list_reports(start=None, end=None, customer=None, site=None, network=None, t
     return [_row(x) for x in rows]
 
 
+def owner(summary_id: int) -> tuple[str | None, str | None] | None:
+    """(Customer, GeneratedBy) of a saved summary, or None when it is not there."""
+    _need_table()
+    rows = _query("SELECT Customer, GeneratedBy FROM ta.SummaryReport WHERE SummaryReportId = ?", int(summary_id))
+    return (rows[0]["Customer"], rows[0]["GeneratedBy"]) if rows else None
+
+
 def get(summary_id: int) -> dict:
     _need_table()
     rows = _query(f"SELECT {LIST_COLUMNS}, RatingsJson, FactsJson, SourcesJson FROM ta.SummaryReport "

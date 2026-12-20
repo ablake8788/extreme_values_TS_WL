@@ -21,6 +21,7 @@ the .exe) it does nothing. In server mode it:
 from __future__ import annotations
 
 import hmac
+import re
 import secrets
 import time
 from datetime import timedelta
@@ -57,7 +58,7 @@ CLIENT_BLOCKED = (
 PAGE_PATHS = {
     "analysis": ("/api/upload",),                                        # TS Analysis: upload a file
     "wl_analysis": ("/api/wl/upload",),                                  # WL Analysis: upload a water leak file
-    "summary": ("/api/summary/", "/api/history/summary-chart"),          # Analytics TS & WL Summary
+    "summary": ("/api/summary/", "/api/history/summary-chart"),          # Analytics Summary
 }
 USER_RECHECK_SECONDS = 300   # a database user who is disabled or changed is signed out / updated within 5 minutes
 # Page side: what a client does not see (the same parts as CLIENT_BLOCKED).
@@ -68,7 +69,7 @@ CLIENT_HIDDEN = ", ".join([
     '[data-su="costfill"]', 'label.su-check:has([data-su="costall"])', '[data-su="costmsg"]',
     '[data-act="folder"]',
     'body > button[aria-label="Build information"]',
-    '#talTabs [data-tab="security"]', "#securityPanel",
+    '#talTabs [data-tab="security"]', "#securityPanel", '#talTabs [data-tab="activity"]', "#activityPanel",
 ])
 _last_cleanup = [0.0]
 
@@ -138,6 +139,67 @@ def tabs() -> list[str]:
     return [k for k in CLIENT_TABS if k in have] if isinstance(have, list) and have else list(CLIENT_TABS)
 
 
+def client_scope():
+    """None = no limit on the data (admins, local mode). For a client: {"customers": [...], "user": name} -
+    they see the runs and summaries of these customers (ta.AppUserCustomer) and the ones they saved themselves.
+    The shared client password from config.local.ini has no customers: only what it saved itself."""
+    try:
+        if not session.get("tal_auth") or role() != CLIENT:
+            return None
+    except RuntimeError:                                                 # no request (tests, command line)
+        return None
+    custs = session.get("tal_customers")
+    return {"customers": [str(c) for c in custs] if isinstance(custs, list) else [],
+            "user": session.get("tal_user") or ""}
+
+
+def scope_allows(scope, customer, saved_by) -> bool:
+    """May a client with this scope see a run / summary of this customer, saved by this user?"""
+    if scope is None:
+        return True
+    if saved_by and scope["user"] and str(saved_by) == scope["user"]:
+        return True
+    cust = str(customer or "").strip().lower()
+    return bool(cust) and cust in {c.strip().lower() for c in scope["customers"]}
+
+
+_RUN_PATH = re.compile(r"^/api/history/runs/(\d+)/")
+_SUMMARY_PATH = re.compile(r"^/api/summary/(\d+)(/|$)")
+
+
+def _data_blocked() -> bool:
+    """For a client: does this request open a run or saved summary of another customer?"""
+    sc = client_scope()
+    if sc is None:
+        return False
+    path, ids = request.path, []
+    m = _RUN_PATH.match(path)
+    if m:
+        ids = [int(m.group(1))]
+    elif request.method == "POST" and path in ("/api/history/summary-chart", "/api/history/save-report", "/api/summary/generate"):
+        body = request.get_json(silent=True) or {}
+        raw = body.get("run_ids") or body.get("runs") or ([body["run_id"]] if body.get("run_id") else [])
+        try:
+            ids = [int(x) for x in (raw if isinstance(raw, list) else [raw])]
+        except (TypeError, ValueError):
+            return True
+    if ids:
+        from .services import history_reader as hr
+        try:
+            return hr.allowed_run_ids(ids) != set(ids)
+        except Exception:                                                # noqa: BLE001 - cannot check: refuse
+            return True
+    m = _SUMMARY_PATH.match(path)
+    if m:
+        from .services import summary_store as st
+        try:
+            own = st.owner(int(m.group(1)))
+        except Exception:                                                # noqa: BLE001
+            return True
+        return own is None or not scope_allows(sc, own[0], own[1])
+    return False
+
+
 def client_kinds() -> set[str]:
     """Which saved runs the signed-in user may see: {"ts", "wl"} for admins and local mode;
     for a client, TS if they have a TS page, WL if they have a WL page."""
@@ -192,6 +254,7 @@ def _user_still_ok() -> bool:
         return False
     session["tal_role"] = user["RoleName"]
     session["tal_tabs"] = user.get("AllowedTabs")
+    session["tal_customers"] = user.get("Customers") or []
     session["tal_checked"] = time.time()
     return True
 
@@ -202,7 +265,7 @@ def _client_blocked() -> bool:
         return True
     if path == "/wl" and request.args.get("view") == "utility":         # WL Utility page
         return True
-    return _page_blocked()
+    return _page_blocked() or _data_blocked()
 
 
 def _safe_next(path: str) -> str:
@@ -284,22 +347,25 @@ def _password_ok(given: str) -> bool:
 
 
 def _sign_in(user_name: str, given: str):
-    """(role, user name, database user id) for a right sign-in, else None.
-    The passwords in config.local.ini first (any user name), then the users in the database."""
+    """(role, user name, database user id, pages, customers) for a right sign-in, else None.
+    A user name that belongs to a database user signs in only with that user's own password - never with
+    the passwords in config.local.ini. Any other user name: the admin / client password from config.local.ini
+    (also when the database is down)."""
+    from .services import user_store
+    if user_name and user_store.enabled():
+        try:
+            if user_store.exists(user_name):
+                user = user_store.authenticate(user_name, given)
+                if not user:
+                    return None
+                return (user["RoleName"], user["UserName"], user["AppUserId"], user.get("AllowedTabs"),
+                        user.get("Customers") or [])
+        except Exception as exc:                    # noqa: BLE001 - database down: only the config passwords work
+            current_app.logger.warning("User database sign-in not available: %s", str(exc)[:200])
     who = _role_for(given)
     if who:
-        return who, (DEFAULT_USER if who == ADMIN else "Client"), None, None
-    from .services import user_store
-    if not user_name or not user_store.enabled():
-        return None
-    try:
-        user = user_store.authenticate(user_name, given)
-    except Exception as exc:                        # noqa: BLE001 - database down: only the config passwords work
-        current_app.logger.warning("User database sign-in not available: %s", str(exc)[:200])
-        return None
-    if not user:
-        return None
-    return user["RoleName"], user["UserName"], user["AppUserId"], user.get("AllowedTabs")
+        return who, (DEFAULT_USER if who == ADMIN else "Client"), None, None, []
+    return None
 
 
 # The user name is checked for the users in the database (Security tab). With the
@@ -337,7 +403,7 @@ def _login_view():
         return _render_login(nxt, "The form was not valid. Please try again.", 401, user=typed)
     found = _sign_in(typed, request.form.get("password", ""))
     if found:
-        who, name, uid, pages = found
+        who, name, uid, pages, customers = found
         session.clear()
         session.permanent = True
         session["tal_auth"] = True
@@ -345,6 +411,7 @@ def _login_view():
         session["tal_user"] = name
         if pages:
             session["tal_tabs"] = pages
+        session["tal_customers"] = customers
         if uid:
             session["tal_uid"] = uid
             session["tal_checked"] = time.time()
@@ -402,7 +469,7 @@ _LOGIN_HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Sign in - Extreme &amp; Change Analytics Lab TS &amp; WL</title>
+<title>Sign in - Extreme &amp; Change Analytics Lab</title>
 <style>
   :root { --g:#1f2a33; --line:#d5dbe1; --signal:#2f6fed; --muted:#5d6975; }
   * { box-sizing: border-box; }
@@ -435,7 +502,7 @@ _LOGIN_HTML = """<!doctype html>
   footer { text-align:center; padding:18px 16px 24px; color:#5d6975; font-size:12.5px; }
 </style></head>
 <body>
-<header><div><img class="logo" src="/static/img/titanium_logo_web.png" alt="Titanium Analytics"><div><small>Titanium Analytics</small><strong>Extreme &amp; Change Analytics Lab TS &amp; WL</strong></div></div></header>
+<header><div><img class="logo" src="/static/img/titanium_logo_web.png" alt="Titanium Analytics"><div><small>Titanium Analytics</small><strong>Extreme &amp; Change Analytics Lab</strong></div></div></header>
 <main>
 <form method="post" action="/login">
   <h1>Sign in</h1>

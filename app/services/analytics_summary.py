@@ -905,7 +905,7 @@ def build_summary(sources: list, *, start=None, end=None, description: str = "",
     }
 
     return {
-        "title": "Analytics TS & WL Summary",
+        "title": "Analytics Summary",
         "exec": exec_view,
         "subtitle": " - ".join(x for x in (customer, site) if x) or what,
         "generated_at": now.strftime("%Y-%m-%d %H:%M"), "generated_by": generated_by,
