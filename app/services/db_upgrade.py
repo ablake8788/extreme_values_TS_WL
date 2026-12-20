@@ -11,6 +11,7 @@ so a deploy does not need the database tool.
                        1.6  database/reports/07_client_pages_v1_6.sql     (ta.AppUser.AllowedTabs: client pages)
                        1.7  database/reports/08_client_customers_v1_7.sql (ta.AppUserCustomer: client customers)
                        1.8  database/reports/09_activity_log_v1_8.sql     (ta.ActivityLog: who did what)
+                       1.9  database/reports/10_must_change_password_v1_9.sql (temporary passwords)
                      The scripts only add objects and are safe to run again.
   backfill()         fills ta.CostResult for runs saved before it existed (missing only)
 
@@ -50,6 +51,7 @@ OBJECTS = [
     ("ta.AppUser.AllowedTabs", "C"),          # kind C = a column (table.column)
     ("ta.AppUserCustomer", "U"), ("ta.vw_AppUserCustomer", "V"),
     ("ta.ActivityLog", "U"), ("ta.vw_ActivityLog", "V"),
+    ("ta.AppUser.MustChangePassword", "C"),
 ]
 
 # columns that mark versions 1.1 and 1.2 (not upgraded automatically)
@@ -69,6 +71,8 @@ UPGRADES = [
      [("ta.AppUserCustomer", "U"), ("ta.vw_AppUserCustomer", "V")]),
     ("1.8", "database/reports/09_activity_log_v1_8.sql",
      [("ta.ActivityLog", "U"), ("ta.vw_ActivityLog", "V")]),
+    ("1.9", "database/reports/10_must_change_password_v1_9.sql",
+     [("ta.AppUser.MustChangePassword", "C")]),
 ]
 
 _GO = re.compile(r"^\s*GO\s*;?\s*(?:--.*)?$", re.I | re.M)
@@ -132,7 +136,7 @@ def check(cur, say=print) -> list[str]:
     if missing:
         say(f"BAD  database objects: {len(OBJECTS) - len(objs)} of {len(OBJECTS)} present; missing: {', '.join(missing)}")
     else:
-        say(f"OK   database objects: all {len(OBJECTS)} present (version 1.8)")
+        say(f"OK   database objects: all {len(OBJECTS)} present (version 1.9)")
     return missing
 
 

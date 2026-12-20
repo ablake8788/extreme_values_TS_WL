@@ -1,6 +1,6 @@
-# extreme_values_TS_WL – database objects (PBI_Projects, version 1.8)
+# extreme_values_TS_WL – database objects (PBI_Projects, version 1.9)
 
-Every object of the history database, as built by `database\reports\00_full_database_build.sql` plus the upgrades `06_security_users_v1_5.sql` (users and roles) `07_client_pages_v1_6.sql` (client pages) `08_client_customers_v1_7.sql` (client customers) and `09_activity_log_v1_8.sql` (activity log). Generated from those scripts on 2026-12-20, so names, columns and types match them exactly.
+Every object of the history database, as built by `database\reports\00_full_database_build.sql` plus the upgrades `06_security_users_v1_5.sql` (users and roles) `07_client_pages_v1_6.sql` (client pages) `08_client_customers_v1_7.sql` (client customers) `09_activity_log_v1_8.sql` (activity log) and `10_must_change_password_v1_9.sql` (temporary passwords). Generated from those scripts on 2026-12-20, so names, columns and types match them exactly.
 
 Charts in this folder:
 
@@ -20,9 +20,9 @@ Charts in this folder:
 | Views | 10 | ta.vw_RawReading_SourceLayout, ta.vw_Reading, ta.vw_AnalysisResult_CsvLayout, ta.vw_RunHistory, ta.vw_SummaryReport, ta.vw_CostResult, ta.vw_CostBySiteMonth, ta.vw_AppUser, ta.vw_AppUserCustomer, ta.vw_ActivityLog |
 | Stored procedures | 2 | ta.usp_LoadRawReadings, ta.usp_LoadAnalysisResults |
 | Indexes (besides primary keys / unique constraints) | 11 | UX_Sensor_Channel_External, IX_RawReading_Sensor_Utc, IX_AnalysisResult_Run_Time, IX_AnalysisResult_NotNormal, IX_Report_Run, IX_SummaryReport_Generated, IX_SummaryReport_Find, IX_CostResult_Month, IX_AppUserAudit_User, IX_ActivityLog_At, IX_ActivityLog_User |
-| Constraints | 96 | 18 primary key, 27 default, 7 unique, 15 foreign key, 29 check |
-| Columns | 317 | in the 18 tables |
-| App users, roles, client pages, customers, activity log (v1.5 - v1.8) | 4 tables | ta.AppUser (user name, role admin \| client, password hash, AllowedTabs = client pages TS / WL / both), ta.AppUserAudit (sign-ins and changes), ta.AppUserCustomer (the customers whose runs and summaries each client sees); managed on the Security tab; ta.ActivityLog (who did what, when, on which site / file / run / report; Activity log tab) |
+| Constraints | 97 | 18 primary key, 28 default, 7 unique, 15 foreign key, 29 check |
+| Columns | 318 | in the 18 tables |
+| App users, roles, client pages, customers, activity log (v1.5 - v1.9) | 4 tables | ta.AppUser (user name, role admin \| client, password hash, AllowedTabs = client pages TS / WL / both), ta.AppUserAudit (sign-ins and changes), ta.AppUserCustomer (the customers whose runs and summaries each client sees); managed on the Security tab; ta.ActivityLog (who did what, when, on which site / file / run / report; Activity log tab) |
 | Security (server only, optional) | – | Windows login + database user for the app account (NT AUTHORITY\SYSTEM): db_datareader, db_datawriter, EXECUTE on schema ta (build step 28) |
 
 ## 2. Functional ERM model
@@ -83,7 +83,7 @@ The business view of the same database: what each entity means, which app functi
 | 12 | [ta.Report](#tareport) | Reports | 21 | ReportId | each Word / Excel report of a run + its facts |
 | 13 | [ta.SummaryReport](#tasummaryreport) | Reports | 27 | SummaryReportId | Analytics Summary reports (tab: Analytics Summary) |
 | 14 | [ta.CostResult](#tacostresult) | Cost and savings | 24 | CostResultId | cost and savings of each saved run: one row per run and per month (for reporting) |
-| 15 | [ta.AppUser](#taappuser) | Users and access | 13 | AppUserId | people who sign in: role admin \| client, password hash, client pages (AllowedTabs) |
+| 15 | [ta.AppUser](#taappuser) | Users and access | 14 | AppUserId | people who sign in: role admin \| client, password hash, client pages (AllowedTabs) |
 | 16 | [ta.AppUserAudit](#taappuseraudit) | Users and access | 7 | AppUserAuditId | sign-ins and user changes (who, what, when) |
 | 17 | [ta.AppUserCustomer](#taappusercustomer) | Users and access | 4 | AppUserId, Customer | the customers each client user may see (runs and summaries) |
 | 18 | [ta.ActivityLog](#taactivitylog) | Users and access | 19 | ActivityLogId | who did what and when (activity log, Activity log tab) |
@@ -680,7 +680,7 @@ Indexes:
 
 ### ta.AppUser
 
-people who sign in: role admin | client, password hash, client pages (AllowedTabs, v1.6). Area: Users and access (v1.5 / v1.6). 13 columns.
+people who sign in: role admin | client, password hash (temporary until changed, v1.9), client pages (AllowedTabs, v1.6). Area: Users and access (v1.5 - v1.9). 14 columns.
 
 | # | Column | Type | Null | Key | Default | Description |
 |---|---|---|---|---|---|---|
@@ -697,6 +697,7 @@ people who sign in: role admin | client, password hash, client pages (AllowedTab
 | 11 | UpdatedAt | datetime2(0) | yes |  |  | last change (UTC) |
 | 12 | UpdatedBy | nvarchar(80) | yes |  |  | admin who changed the user |
 | 13 | AllowedTabs | varchar(200) | yes |  |  | v1.6 - client pages: analysis, history, wl_analysis, wl_history, summary; NULL = all |
+| 14 | MustChangePassword | bit | no |  | 0 | v1.9 - 1 = temporary password (set by an admin): the user must choose their own at the next sign-in |
 
 Constraints:
 
@@ -708,6 +709,7 @@ Constraints:
 | CK_AppUser_AllowedTabs | Check | (AllowedTabs IS NULL OR (LEN(AllowedTabs) > 0 AND AllowedTabs NOT LIKE '%[^a-z_,]%')) |
 | DF_AppUser_IsActive | Default | IsActive = 1 |
 | DF_AppUser_CreatedAt | Default | CreatedAt = SYSUTCDATETIME() |
+| DF_AppUser_MustChangePassword | Default | MustChangePassword = 0 |
 
 ### ta.AppUserAudit
 
@@ -847,7 +849,8 @@ Indexes:
 | database\reports\07_client_pages_v1_6.sql | upgrade 1.5 &rarr; 1.6: ta.AppUser.AllowedTabs (client pages TS / WL / both) + view update |
 | database\reports\08_client_customers_v1_7.sql | upgrade 1.6 &rarr; 1.7: ta.AppUserCustomer + ta.vw_AppUserCustomer (client customers) |
 | database\reports\09_activity_log_v1_8.sql | upgrade 1.7 &rarr; 1.8: ta.ActivityLog + ta.vw_ActivityLog (activity log) |
-| python -m app.services.db_upgrade | runs the missing upgrades (1.3 &rarr; 1.8) in order; also run by 0_release.ps1 and the server deploy |
+| database\reports\10_must_change_password_v1_9.sql | upgrade 1.8 &rarr; 1.9: ta.AppUser.MustChangePassword (temporary passwords) + view update |
+| python -m app.services.db_upgrade | runs the missing upgrades (1.3 &rarr; 1.9) in order; also run by 0_release.ps1 and the server deploy |
 | database\tables\02_upgrade_history_v1_1.sql, 03_upgrade_history_v1_2.sql | upgrades 1.0 &rarr; 1.1 &rarr; 1.2 |
 | database\sql\98_reset_history_data.sql | empties all history data, keeps the objects |
 | database\sql\99_drop_history_full.sql, 99_drop_history_objects.sql | removes the objects |

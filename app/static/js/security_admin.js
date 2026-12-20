@@ -61,7 +61,7 @@
       :is(#securityPanel, #activityPanel) .se-pages { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; align-items: center; }
       :is(#securityPanel, #activityPanel) .se-pages label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; font-weight: 400; margin: 0; }
       :is(#securityPanel, #activityPanel) .se-pages .se-preset { min-height: 28px; padding: 4px 12px; font-size: 12.5px; }
-      :is(#securityPanel, #activityPanel) td .se-pages { min-width: 300px; }
+      :is(#securityPanel, #activityPanel) td .se-pages { min-width: 220px; }
       :is(#securityPanel, #activityPanel) .se-addpages { margin: 0 0 16px; padding: 8px 10px; border: 1px solid var(--ti-line, #d5dbe1); border-radius: 6px; }
       :is(#securityPanel, #activityPanel) .se-all { color: #5d6975; font-size: 12.5px; }
       :is(#securityPanel, #activityPanel) .se-custs { margin-top: 8px; font-size: 12.5px; }
@@ -71,13 +71,22 @@
       :is(#securityPanel, #activityPanel) .se-cl label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; font-weight: 400; margin: 0; }
       :is(#securityPanel, #activityPanel) .se-custs input[type=text] { min-width: 0 !important; width: 100%; height: 28px; font-size: 12.5px; }
       :is(#securityPanel, #activityPanel) .se-none { color: #8a949d; }
+      :is(#securityPanel, #activityPanel) .se-temp { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: #fff4e5;
+        color: #b45309; border: 1px solid #f5d0a1; font-size: 11px; font-weight: 600; vertical-align: 1px; white-space: nowrap; }
+      :is(#securityPanel, #activityPanel) .se-st { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+      :is(#securityPanel, #activityPanel) .se-st.on { background: #e8f6ee; color: #17703f; border: 1px solid #b7e2c8; }
+      :is(#securityPanel, #activityPanel) .se-st.off { background: #f1f3f5; color: #5d6975; border: 1px solid #d5dbe1; }
+      :is(#securityPanel, #activityPanel) tr.off .se-st.off { color: #5d6975; }
+      :is(#securityPanel, #activityPanel) .se-btns button.se-deact { color: #b42318; border-color: #f1b8b2; }
+      :is(#securityPanel, #activityPanel) .se-btns button.se-deact.armed { background: #b42318; color: #fff; border-color: #b42318; }
+      :is(#securityPanel, #activityPanel) .se-btns button.se-react { color: #17703f; border-color: #b7e2c8; }
       :is(#securityPanel, #activityPanel) .se-add label { font-size: 12.5px; font-weight: 600; color: #3a4753; display: block; margin-bottom: 4px; }
       :is(#securityPanel, #activityPanel) .se-add input, :is(#securityPanel, #activityPanel) .se-add select { width: 100%; height: 34px; }
       :is(#securityPanel, #activityPanel) .se-btns { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
       :is(#securityPanel, #activityPanel) button { height: auto; min-height: 34px; padding: 6px 16px; font-size: 13.5px; white-space: nowrap; line-height: 1.2; }
-      :is(#securityPanel, #activityPanel) .se-btns button { min-width: 96px; }
+      :is(#securityPanel, #activityPanel) .se-btns button { min-width: 104px; padding: 6px 10px; }
       :is(#securityPanel, #activityPanel) td:last-child { min-width: 110px; }
-      :is(#securityPanel, #activityPanel) td input[type=text], :is(#securityPanel, #activityPanel) td input[type=email] { min-width: 180px !important; display: block; }
+      :is(#securityPanel, #activityPanel) td input[type=text], :is(#securityPanel, #activityPanel) td input[type=email] { min-width: 215px !important; display: block; }
       :is(#securityPanel, #activityPanel) td select { min-width: 96px !important; }
       :is(#securityPanel, #activityPanel) .se-changed { display: block; font-size: 11.5px; font-weight: 400; color: #8a949d; margin-top: 3px; white-space: nowrap; }
       :is(#securityPanel, #activityPanel) .se-msg { min-height: 20px; margin: 8px 0; font-size: 13.5px; }
@@ -85,6 +94,12 @@
       :is(#securityPanel, #activityPanel) .se-db { font-size: 13.5px; padding: 10px 12px; border-radius: 6px; background: #f3f7fc; border: 1px solid #d8e3f0; margin-bottom: 12px; }
       :is(#securityPanel, #activityPanel) .se-db.bad { background: #fdf0ef; border-color: #f0c9c4; color: #7c2219; }
       :is(#securityPanel, #activityPanel) h3 { font-size: 15px; margin: 14px 0 6px; }
+      #securityPanel td .se-custs, #securityPanel td .se-custs > span, #securityPanel td .se-none { white-space: normal; }
+      #securityPanel .se-uhead { display: flex; align-items: center; gap: 12px; margin: 14px 0 6px; }
+      #securityPanel .se-uhead h3, #securityPanel .se-uhead h2 { margin: 0; }
+      #securityPanel .se-uhead.se-top { margin: 0 0 10px; }
+      #securityPanel .se-uhead button { min-height: 30px; padding: 4px 14px; font-size: 13px; }
+      #securityPanel .se-when { color: #5d6975; font-size: 12.5px; }
       @media (max-width: 900px) { :is(#securityPanel, #activityPanel) .se-add { grid-template-columns: 1fr 1fr; } }
       :is(#securityPanel, #activityPanel) .se-actf { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 6px 0 10px; }
       :is(#securityPanel, #activityPanel) .se-actf label { display: block; font-size: 12.5px; font-weight: 600; color: #3a4753; margin-bottom: 4px; }
@@ -196,7 +211,9 @@
     if (built) { load(); return; }
     built = true;
     panel.innerHTML = `
-      <h2>Security - users and roles</h2>
+      <div class="se-uhead se-top"><h2>Security - users and roles</h2>
+        <button type="button" class="secondary" data-se="refresh" title="Load the users again from the database (unsaved changes in the rows are dropped)">&#8635; Refresh</button>
+        <span class="se-when" data-se="when"></span></div>
       <p class="se-intro"><b>admin</b>: everything, including this tab. <b>client</b>: the analytics and all its reports,
         without the Utility tabs, the live system, the app evaluation / due diligence reports and the database upkeep -
         only on the <b>pages</b> ticked for them (TS, WL or both) and only with the data of their <b>customers</b> (plus what they saved themselves).
@@ -208,7 +225,8 @@
         <div><label for="seDisplay">Name</label><input id="seDisplay" type="text" maxlength="120" autocomplete="off"></div>
         <div><label for="seEmail">Email</label><input id="seEmail" type="email" maxlength="254" autocomplete="off"></div>
         <div><label for="seRole">Role</label><select id="seRole"><option value="client" selected>client</option><option value="admin">admin</option></select></div>
-        <div><label for="sePw">Password</label><input id="sePw" type="password" maxlength="200" autocomplete="new-password"></div>
+        <div><label for="sePw">Temporary password</label><input id="sePw" type="password" maxlength="200" autocomplete="new-password"
+          title="The user must choose their own password the first time they sign in"></div>
         <div><button type="button" data-se="add">Add user</button></div>
       </div>
       <div class="se-addpages" data-se="addpages"><b style="font-size:12.5px">Pages for a client</b>
@@ -218,6 +236,10 @@
       <h3>Users</h3>
       <div data-se="list"></div>`;
     q('[data-se=add]').onclick = addUser;
+    q('[data-se=refresh]').onclick = async () => {
+      const b = q('[data-se=refresh]'); b.disabled = true;
+      try { await load(); } finally { b.disabled = false; }
+    };
 
     q('#seRole').onchange = () => showPages(q('[data-se=addpages]'), q('#seRole').value);
     load();
@@ -245,6 +267,7 @@
     try {
       const d = await call('/api/security/users');
       draw(d.users || []);
+      q('[data-se=when]').textContent = 'Updated ' + new Date().toLocaleTimeString();
     } catch (e) { msg(`Users not loaded: ${e.message || e}`, 'error'); }
   }
 
@@ -370,17 +393,20 @@
     const box = q('[data-se=list]');
     if (!users.length) { box.innerHTML = '<p class="se-intro">No users yet - add the first one above.</p>'; return; }
     box.innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>User name</th><th>Name / email</th><th>Role</th>
-      <th>Pages and customers (clients)</th><th>Active</th><th>Last sign-in (UTC)</th><th></th></tr></thead><tbody>
+      <th>Pages and customers (clients)</th><th>Status</th><th>Last sign-in (UTC)</th><th></th></tr></thead><tbody>
       ${users.map((u) => `<tr data-id="${u.AppUserId}" class="${u.IsActive ? '' : 'off'}">
-        <td><b>${esc(u.UserName)}</b><span class="se-changed" title="${esc(u.UpdatedBy || u.CreatedBy || '')}">changed ${esc(u.UpdatedAt || u.CreatedAt || '')}</span></td>
+        <td><b>${esc(u.UserName)}</b>${u.MustChangePassword ? '<span class="se-temp" title="Set by an admin - the user must choose their own password at the next sign-in">temporary password</span>' : ''}<span class="se-changed" title="${esc(u.UpdatedBy || u.CreatedBy || '')}">changed ${esc(u.UpdatedAt || u.CreatedAt || '')}</span></td>
         <td><input type="text" data-k="display_name" maxlength="120" placeholder="Name" value="${esc(u.DisplayName || '')}">
           <input type="email" data-k="email" maxlength="254" placeholder="Email" value="${esc(u.Email || '')}" style="margin-top:6px"></td>
         <td>${roleSelect(u.RoleName)}</td>
         <td>${pagesBox(u.AllowedTabs)}${custBox(u.Customers)}<span class="se-all">Admin: every page and all data</span></td>
-        <td><input type="checkbox" data-k="active" ${u.IsActive ? 'checked' : ''}></td>
+        <td><span class="se-st ${u.IsActive ? 'on' : 'off'}">${u.IsActive ? 'Active' : 'Inactive'}</span></td>
         <td>${esc(u.LastLoginAt || '-')}</td>
         <td><div class="se-btns"><button type="button" class="secondary" data-act="save">Save</button>
-          <button type="button" class="secondary" data-act="pw" title="Set a new password for this user">Password</button></div></td></tr>`).join('')}
+          <button type="button" class="secondary" data-act="pw" title="Set a new password for this user">Password</button>
+          ${u.IsActive
+            ? '<button type="button" class="secondary se-deact" data-act="active" data-on="0" title="Block sign-in (logical delete): the user and all their history are kept">Deactivate</button>'
+            : '<button type="button" class="secondary se-react" data-act="active" data-on="1" title="Allow this user to sign in again">Activate</button>'}</div></td></tr>`).join('')}
       </tbody></table></div>`;
     box.querySelectorAll('tr[data-id]').forEach((tr) => {
       const id = tr.dataset.id;
@@ -389,6 +415,8 @@
       tr.querySelector('[data-k=role]').onchange = (e) => showPages(tr, e.target.value);
       tr.querySelector('[data-act=save]').onclick = () => save(id, tr);
       tr.querySelector('[data-act=pw]').onclick = () => newPassword(id, tr.querySelector('b').textContent);
+      const ab = tr.querySelector('[data-act=active]');
+      ab.onclick = () => setActive(id, tr.querySelector('b').textContent, ab);
     });
   }
 
@@ -404,7 +432,7 @@
     try {
       const d = await call('/api/security/users', body);
       ['#seName', '#seDisplay', '#seEmail', '#sePw'].forEach((s) => { q(s).value = ''; });
-      msg(`Added ${d.user.UserName} (${d.user.RoleName}${d.user.RoleName === 'client' ? ': ' + pageNames(d.user.AllowedTabs) + '; ' + custNames(d.user.Customers) : ''}).`, 'ok');
+      msg(`Added ${d.user.UserName} - they must choose their own password at the first sign-in (${d.user.RoleName}${d.user.RoleName === 'client' ? ': ' + pageNames(d.user.AllowedTabs) + '; ' + custNames(d.user.Customers) : ''}).`, 'ok');
       const ab2 = q('[data-se=addpagesbox]'); ab2.innerHTML = ''; 
       load();
     } catch (e) { msg(`Not added: ${e.message || e}`, 'error'); }
@@ -415,7 +443,7 @@
     const v = (k) => tr.querySelector(`[data-k=${k}]`);
     try {
       const d = await call(`/api/security/users/${id}`, {
-        role: v('role').value, active: v('active').checked,
+        role: v('role').value,
         display_name: v('display_name').value, email: v('email').value,
         tabs: v('role').value === 'client' ? pagesOf(v('pages')) : null,
         customers: v('role').value === 'client' ? custsOf(v('customers')) : null,
@@ -424,6 +452,26 @@
         `${d.user.IsActive ? 'active' : 'disabled'}. A signed-in user gets the change within 5 minutes.`, 'ok');
       load();
     } catch (e) { msg(`Not saved: ${e.message || e}`, 'error'); load(); }
+  }
+
+  // Deactivate = logical delete: IsActive = 0. The row, runs, audit and activity log stay; Activate undoes it.
+  let armTimer = null;
+  async function setActive(id, name, btn) {
+    const on = btn.dataset.on === '1';
+    if (!on && !btn.classList.contains('armed')) {        // two clicks, like Reset
+      btn.classList.add('armed'); btn.textContent = 'Confirm';
+      clearTimeout(armTimer);
+      armTimer = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = 'Deactivate'; }, 4000);
+      return;
+    }
+    clearTimeout(armTimer);
+    btn.disabled = true;
+    try {
+      await call(`/api/security/users/${id}`, { active: on });
+      msg(on ? `${name} is active again and can sign in.`
+             : `${name} is deactivated: they cannot sign in (a signed-in session ends within 5 minutes). Their history is kept - use Activate to undo.`, 'ok');
+      load();
+    } catch (e) { msg(`${on ? 'Not activated' : 'Not deactivated'}: ${e.message || e}`, 'error'); load(); }
   }
 
   function custNames(list) {
@@ -437,11 +485,13 @@
   }
 
   async function newPassword(id, name) {
-    const pw = window.prompt(`New password for ${name} (at least ${info ? info.min_password : 10} characters):`);
+    const pw = window.prompt(`Temporary password for ${name} (at least ${info ? info.min_password : 10} characters).\n` +
+      'They must choose their own password at the next sign-in.');
     if (pw == null) return;
     try {
       await call(`/api/security/users/${id}/password`, { password: pw });
-      msg(`New password set for ${name}.`, 'ok');
+      msg(`Temporary password set for ${name}. They must choose their own password at the next sign-in.`, 'ok');
+      load();
     } catch (e) { msg(`Password not changed: ${e.message || e}`, 'error'); }
   }
 

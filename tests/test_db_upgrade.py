@@ -16,8 +16,8 @@ class Cur:
         if sql.startswith("SELECT OBJECT_ID"):
             self._row = (1 if params[0] in self.present else None,)
         elif sql.startswith("SELECT COL_LENGTH"):
-            if params[0] == "ta.AppUser":                       # version 1.6 column
-                self._row = (4 if "ta.AppUser.AllowedTabs" in self.present else None,)
+            if params[0] == "ta.AppUser":                       # version 1.6 / 1.9 columns
+                self._row = (4 if f"ta.AppUser.{params[1]}" in self.present else None,)
             else:
                 self._row = (4 if self.cols else None,)
         else:
@@ -26,6 +26,8 @@ class Cur:
                 self.present.add(name)
             if "ADD AllowedTabs" in sql:
                 self.present.add("ta.AppUser.AllowedTabs")
+            if "ADD MustChangePassword" in sql:
+                self.present.add("ta.AppUser.MustChangePassword")
         return self
 
     def fetchone(self):
@@ -38,7 +40,8 @@ class Cur:
 BASE = [n for n, k in du.OBJECTS if n not in
         ("ta.SummaryReport", "ta.vw_SummaryReport", "ta.CostResult", "ta.vw_CostResult", "ta.vw_CostBySiteMonth",
          "ta.AppUser", "ta.AppUserAudit", "ta.vw_AppUser", "ta.AppUser.AllowedTabs",
-         "ta.AppUserCustomer", "ta.vw_AppUserCustomer", "ta.ActivityLog", "ta.vw_ActivityLog")]
+         "ta.AppUserCustomer", "ta.vw_AppUserCustomer", "ta.ActivityLog", "ta.vw_ActivityLog",
+         "ta.AppUser.MustChangePassword")]
 
 
 def test_batches_split_on_go_and_use_the_configured_database():
@@ -56,6 +59,7 @@ def test_upgrade_runs_1_3_to_1_5_on_a_1_2_database():
     assert any(l.startswith("OK   version 1.6") for l in out)
     assert any(l.startswith("OK   version 1.7") for l in out)
     assert any(l.startswith("OK   version 1.8") for l in out)
+    assert any(l.startswith("OK   version 1.9") for l in out)
     assert any("CREATE TABLE ta.CostResult" in s for s in cur.ran)
     assert any("CREATE TABLE ta.AppUser (" in s for s in cur.ran)
     assert du.check(cur, out.append) == []
@@ -66,7 +70,7 @@ def test_upgrade_skips_what_is_there():
     out = []
     assert du.upgrade(cur, "PBI_Projects", out.append)
     assert cur.ran == []
-    assert [l[:4] for l in out] == ["SKIP", "SKIP", "SKIP", "SKIP", "SKIP", "SKIP"]
+    assert [l[:4] for l in out] == ["SKIP"] * 7
 
 
 def test_only_1_4_when_1_3_is_there():
@@ -95,20 +99,21 @@ def test_check_lists_missing_objects():
     cur = Cur(BASE)
     out = []
     missing = du.check(cur, out.append)
-    assert "ta.CostResult (U)" in missing and out[0].startswith("BAD  database objects: 18 of 31")
+    assert "ta.CostResult (U)" in missing and out[0].startswith("BAD  database objects: 18 of 32")
 
 
 def test_only_1_5_on_a_1_4_database():
     cur = Cur([n for n, _ in du.OBJECTS if n not in ("ta.AppUser", "ta.AppUserAudit", "ta.vw_AppUser", "ta.AppUser.AllowedTabs",
-         "ta.AppUserCustomer", "ta.vw_AppUserCustomer", "ta.ActivityLog", "ta.vw_ActivityLog")])
+         "ta.AppUserCustomer", "ta.vw_AppUserCustomer", "ta.ActivityLog", "ta.vw_ActivityLog",
+         "ta.AppUser.MustChangePassword")])
     out = []
     assert du.upgrade(cur, "PBI_Projects", out.append)
-    assert out[2].startswith("RUN  version 1.5") and out[-1].startswith("OK   version 1.8")
+    assert out[2].startswith("RUN  version 1.5") and out[-1].startswith("OK   version 1.9")
 
 
 def test_only_1_6_on_a_1_5_database():
     cur = Cur([n for n, _ in du.OBJECTS if n not in ("ta.AppUser.AllowedTabs", "ta.AppUserCustomer", "ta.vw_AppUserCustomer",
-                                                    "ta.ActivityLog", "ta.vw_ActivityLog")])
+                                                    "ta.ActivityLog", "ta.vw_ActivityLog", "ta.AppUser.MustChangePassword")])
     out = []
     assert du.upgrade(cur, "PBI_Projects", out.append)
-    assert out[3].startswith("RUN  version 1.6") and out[-1].startswith("OK   version 1.8")
+    assert out[3].startswith("RUN  version 1.6") and out[-1].startswith("OK   version 1.9")

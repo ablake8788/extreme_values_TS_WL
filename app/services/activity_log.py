@@ -79,8 +79,11 @@ ACTIONS = [
     ("POST", r"^/api/wl/(inspect|use_converted)$", "WL file check", "Utility"),
     ("GET", r"^/api/wl/export/", "WL export download", "Utility"),
     ("POST", r"^/api/security/activity/reset$", "Reset activity log", "Security"),
+    ("POST", r"^/api/account/password$", "Change own password", "Account"),
+    ("POST", r"^/account/change-password$", "Change temporary password", "Account"),
+    ("POST", r"^/api/account$", "Change own name / email", "Account"),
     ("POST", r"^/api/security/users$", "Add user", "Security"),
-    ("POST", r"^/api/security/users/\d+$", "Change user", "Security"),
+    ("POST", r"^/api/security/users/\d+$", "Change user", "Security"),   # Activate / Deactivate: detail says which
     ("POST", r"^/api/security/users/\d+/password$", "Set user password", "Security"),
 ]
 _COMPILED = [(m, re.compile(p), a, ar) for m, p, a, ar in ACTIONS]

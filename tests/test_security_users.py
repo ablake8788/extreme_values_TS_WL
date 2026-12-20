@@ -280,3 +280,23 @@ def test_history_sql_scope(monkeypatch):
         assert "se.Customer" in sql and "ar.RunBy = ?" in sql and params == ("la-z-boy", "acme", "maria")
         session["tal_customers"] = []
         assert hr._scope() == (" AND ar.RunBy = ?", ("maria",))
+
+
+def test_deactivate_and_activate_button(monkeypatch):
+    """Deactivate = logical delete (IsActive 0, nothing removed); Activate undoes it. The log names the user."""
+    from app.services import activity_log
+    seen, logged = [], []
+    def upd(uid, **k):
+        seen.append(k)
+        return {"UserName": "acme.ts", "IsActive": bool(k["active"])}
+    monkeypatch.setattr(user_store, "update_user", upd)
+    monkeypatch.setattr(activity_log, "_write_db", lambda e: logged.append(e))
+    monkeypatch.setattr(activity_log, "_write_file", lambda e: None)
+    c = app_client(monkeypatch)
+    login(c, "boss", "boss-password-1")
+    assert c.post("/api/security/users/7", json={"active": False}).get_json()["user"]["IsActive"] is False
+    assert seen[-1]["active"] is False and seen[-1]["role"] is None and seen[-1]["tabs"] is None   # nothing else changes
+    assert c.post("/api/security/users/7", json={"active": True}).get_json()["user"]["IsActive"] is True
+    import time; time.sleep(0.5)
+    details = " | ".join(str(e) for e in logged)
+    assert "acme.ts deactivated" in details and "acme.ts activated" in details

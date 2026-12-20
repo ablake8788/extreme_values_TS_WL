@@ -34,7 +34,7 @@ CLIENT_TABS = {
 MIN_PASSWORD = 10
 _NAME = re.compile(r"^[A-Za-z0-9._@-]{3,80}$")
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-_COLS = ("AppUserId", "UserName", "DisplayName", "Email", "RoleName", "IsActive", "AllowedTabs",
+_COLS = ("AppUserId", "UserName", "DisplayName", "Email", "RoleName", "IsActive", "AllowedTabs", "MustChangePassword",
          "LastLoginAt", "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy")
 _SELECT = "SELECT " + ", ".join(_COLS) + " FROM ta.AppUser"
 _DUMMY_HASH = generate_password_hash("not-a-real-password")   # same work for unknown user names
@@ -69,6 +69,9 @@ def _ready(cur) -> None:
                              ".venv\\Scripts\\python.exe -m app.services.db_upgrade (version 1.6).")
     if cur.execute("SELECT COL_LENGTH(N'ta.AppUser', N'AllowedTabs')").fetchone()[0] is None:
         raise UserStoreError("The database needs version 1.6 (client pages, ta.AppUser.AllowedTabs). Run "
+                             ".venv\\Scripts\\python.exe -m app.services.db_upgrade.")
+    if cur.execute("SELECT COL_LENGTH(N'ta.AppUser', N'MustChangePassword')").fetchone()[0] is None:
+        raise UserStoreError("The database needs version 1.9 (temporary passwords, ta.AppUser.MustChangePassword). Run "
                              ".venv\\Scripts\\python.exe -m app.services.db_upgrade.")
     if cur.execute("SELECT OBJECT_ID(N'ta.AppUserCustomer', N'U')").fetchone()[0] is None:
         raise UserStoreError("The database needs version 1.7 (client customers, ta.AppUserCustomer). Run "
@@ -121,6 +124,7 @@ def _check_tabs(tabs):
 def _row(r) -> dict:
     d = {c: _iso(v) for c, v in zip(_COLS, r)}
     d["IsActive"] = bool(d["IsActive"])
+    d["MustChangePassword"] = bool(d.get("MustChangePassword"))
     d["AllowedTabs"] = tabs_list(d["AllowedTabs"])
     return d
 
@@ -302,8 +306,8 @@ def create_user(user_name: str, password: str, role: str, display_name: str = ""
         if cur.execute("SELECT 1 FROM ta.AppUser WHERE UserName = ?", user_name).fetchone():
             raise UserStoreError(f"There is already a user called {user_name}.")
         new_id = cur.execute(
-            "INSERT INTO ta.AppUser (UserName, DisplayName, Email, RoleName, PasswordHash, CreatedBy, AllowedTabs) "
-            "OUTPUT INSERTED.AppUserId VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO ta.AppUser (UserName, DisplayName, Email, RoleName, PasswordHash, CreatedBy, AllowedTabs, MustChangePassword) "
+            "OUTPUT INSERTED.AppUserId VALUES (?, ?, ?, ?, ?, ?, ?, 1)",          # set by an admin: temporary
             user_name, display, mail, role, generate_password_hash(pw), _clean(by, 80), allowed).fetchone()[0]
         if role == "client" and custs:
             _set_customers(cur, new_id, custs, by)
@@ -376,7 +380,33 @@ def update_user(user_id: int, by: str = "", self_id: int | None = None, **change
         cn.close()
 
 
-def set_password(user_id: int, password: str, by: str = "") -> None:
+def password_matches(user_id: int, password: str) -> bool:
+    """Is this the user's current password? (No sign-in is recorded.)"""
+    cn = _connect()
+    try:
+        cur = cn.cursor()
+        _ready(cur)
+        r = cur.execute("SELECT PasswordHash FROM ta.AppUser WHERE AppUserId = ? AND IsActive = 1", int(user_id)).fetchone()
+        try:
+            return bool(r) and check_password_hash(r[0], str(password or ""))
+        except (ValueError, TypeError):
+            return False
+    finally:
+        cn.close()
+
+
+def change_own_password(user_id: int, current: str, new: str, by: str = "") -> None:
+    """A signed-in user changes their own password (the current one is checked first)."""
+    if not password_matches(user_id, current):
+        raise UserStoreError("The current password is not correct.")
+    if str(new or "") == str(current or ""):
+        raise UserStoreError("The new password must be different from the current one.")
+    set_password(user_id, new, by=by, temporary=False)
+
+
+def set_password(user_id: int, password: str, by: str = "", temporary: bool = True) -> None:
+    """temporary=True (an admin sets it): the user must choose their own at the next sign-in.
+    temporary=False: the user chose it themselves."""
     pw = _check_password(password)
     cn = _connect()
     try:
@@ -385,9 +415,11 @@ def set_password(user_id: int, password: str, by: str = "") -> None:
         r = cur.execute("SELECT UserName FROM ta.AppUser WHERE AppUserId = ?", int(user_id)).fetchone()
         if not r:
             raise UserStoreError("That user does not exist (any more).")
-        cur.execute("UPDATE ta.AppUser SET PasswordHash = ?, UpdatedAt = SYSUTCDATETIME(), UpdatedBy = ? "
-                    "WHERE AppUserId = ?", generate_password_hash(pw), _clean(by, 80), int(user_id))
-        _audit(cur, int(user_id), r[0], "password", by, "password reset")
+        cur.execute("UPDATE ta.AppUser SET PasswordHash = ?, MustChangePassword = ?, UpdatedAt = SYSUTCDATETIME(), "
+                    "UpdatedBy = ? WHERE AppUserId = ?", generate_password_hash(pw), 1 if temporary else 0,
+                    _clean(by, 80), int(user_id))
+        _audit(cur, int(user_id), r[0], "password", by,
+               "temporary password set by an admin" if temporary else "own password chosen")
         cn.commit()
     except Exception:
         cn.rollback()

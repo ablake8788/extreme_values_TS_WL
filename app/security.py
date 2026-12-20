@@ -36,6 +36,9 @@ from werkzeug.security import check_password_hash
 from .server_settings import ServerSettings, load_settings
 
 OPEN_PATHS = {"/login", "/login/check", "/logout", "/healthz"}
+CHANGE_PATH = "/account/change-password"          # a temporary password: only this page until it is changed
+# what a user with a temporary password may still reach
+MUST_CHANGE_OK = {CHANGE_PATH, "/api/account", "/api/account/password", "/logout"}
 FORM_MAX_AGE = 2 * 3600  # a sign-in form stays valid for 2 hours
 _failures: dict[str, list[float]] = {}
 
@@ -95,6 +98,7 @@ def init_security(app):
     app.add_url_rule("/login", "tal_login", _login_view, methods=["GET", "POST"])
     app.add_url_rule("/login/check", "tal_login_check", _login_check_view)
     app.add_url_rule("/logout", "tal_logout", _logout_view, methods=["GET", "POST"])
+    app.add_url_rule(CHANGE_PATH, "tal_change_password", _change_view, methods=["GET", "POST"])
     app.add_url_rule("/healthz", "tal_health", lambda: ("ok", 200, {"Content-Type": "text/plain"}))
     app.before_request(_guard)
     app.after_request(_after)
@@ -116,6 +120,11 @@ def _guard():
         return None
     if session.get("tal_auth") and not _user_still_ok():
         session.clear()
+    if session.get("tal_auth") and session.get("tal_must_change") and request.path not in MUST_CHANGE_OK \
+            and not request.path.startswith("/static/"):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Choose your own password first (your password is temporary)."}), 403
+        return redirect(CHANGE_PATH + "?next=" + _safe_next(request.path))
     if session.get("tal_auth"):
         if role() == CLIENT and _client_blocked():
             if request.path.startswith("/api/") or request.path.startswith("/static/"):
@@ -255,6 +264,7 @@ def _user_still_ok() -> bool:
     session["tal_role"] = user["RoleName"]
     session["tal_tabs"] = user.get("AllowedTabs")
     session["tal_customers"] = user.get("Customers") or []
+    session["tal_must_change"] = bool(user.get("MustChangePassword"))
     session["tal_checked"] = time.time()
     return True
 
@@ -281,13 +291,22 @@ def _after(response):
     if _settings().secure_cookies:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     if (session.get("tal_auth") and response.mimetype == "text/html"
-            and not response.direct_passthrough and request.path not in OPEN_PATHS):
+            and not response.direct_passthrough and request.path not in OPEN_PATHS and request.path != CHANGE_PATH):
         body = response.get_data()
         if b"</body>" in body and b"tal-logout" not in body:
             if role() == CLIENT and b"<head>" in body:    # in <head>: the page's scripts see TAL_ROLE before they run
                 body = body.replace(b"<head>", b"<head>" + _client_snippet(), 1)
-            response.set_data(body.replace(b"</body>", _LOGOUT_SNIPPET + b"</body>", 1))
+            response.set_data(body.replace(b"</body>", _LOGOUT_SNIPPET + _account_script() + b"</body>", 1))
     return response
+
+
+def _account_script() -> bytes:
+    """The user menu at the top right (static/js/account.js): icon, My account, change password, Log out."""
+    try:
+        v = int((Path(current_app.static_folder) / "js" / "account.js").stat().st_mtime)
+    except OSError:
+        v = 0
+    return f'<script src="/static/js/account.js?v={v}" defer></script>'.encode("ascii")
 
 
 _LOGOUT_SNIPPET = (
@@ -359,12 +378,12 @@ def _sign_in(user_name: str, given: str):
                 if not user:
                     return None
                 return (user["RoleName"], user["UserName"], user["AppUserId"], user.get("AllowedTabs"),
-                        user.get("Customers") or [])
+                        user.get("Customers") or [], bool(user.get("MustChangePassword")))
         except Exception as exc:                    # noqa: BLE001 - database down: only the config passwords work
             current_app.logger.warning("User database sign-in not available: %s", str(exc)[:200])
     who = _role_for(given)
     if who:
-        return who, (DEFAULT_USER if who == ADMIN else "Client"), None, None, []
+        return who, (DEFAULT_USER if who == ADMIN else "Client"), None, None, [], False
     return None
 
 
@@ -403,7 +422,7 @@ def _login_view():
         return _render_login(nxt, "The form was not valid. Please try again.", 401, user=typed)
     found = _sign_in(typed, request.form.get("password", ""))
     if found:
-        who, name, uid, pages, customers = found
+        who, name, uid, pages, customers, must_change = found
         session.clear()
         session.permanent = True
         session["tal_auth"] = True
@@ -412,6 +431,8 @@ def _login_view():
         if pages:
             session["tal_tabs"] = pages
         session["tal_customers"] = customers
+        if must_change:
+            session["tal_must_change"] = True
         if uid:
             session["tal_uid"] = uid
             session["tal_checked"] = time.time()
@@ -436,6 +457,49 @@ def _login_check_view():
            "Open the site at https://" + (s.domain or request.host) + " (with the padlock), "
            "allow cookies for it, and try again.")
     return _render_login(nxt, msg, 401, detail)
+
+
+def _render_change(nxt: str, error: str = "", status: int = 200) -> Response:
+    token = _form_signer().dumps(secrets.token_hex(8))
+    extra = f'<p class="err" role="alert">{escape(error)}</p>' if error else ""
+    from .services.user_store import MIN_PASSWORD
+    html = (_CHANGE_HTML.replace("{{csrf}}", token).replace("{{next}}", escape(nxt))
+            .replace("{{user}}", escape(session.get("tal_user") or "")).replace("{{min}}", str(MIN_PASSWORD))
+            .replace("{{error}}", extra))
+    return Response(html, status=status, mimetype="text/html")
+
+
+def _change_view():
+    """Choose your own password: shown after signing in with a temporary password (set by an admin)."""
+    nxt = _safe_next(request.values.get("next", "/"))
+    if not session.get("tal_auth"):
+        return redirect("/login?next=" + nxt)
+    if not session.get("tal_must_change"):
+        return redirect(nxt)
+    if request.method != "POST":
+        return _render_change(nxt)
+    wait = _locked_for()
+    if wait:
+        return _render_change(nxt, f"Too many attempts. Try again in {max(1, round(wait / 60))} minute(s).", 401)
+    try:
+        _form_signer().loads(request.form.get("csrf", ""), max_age=FORM_MAX_AGE)
+    except (SignatureExpired, BadSignature):
+        return _render_change(nxt, "The form expired. Please try again.", 401)
+    cur, new, again = (request.form.get(k, "") for k in ("current", "new", "again"))
+    if new != again:
+        return _render_change(nxt, "The new password and its confirmation are not the same.", 400)
+    from .services import user_store
+    try:
+        user_store.change_own_password(session.get("tal_uid"), cur, new, by=session.get("tal_user") or "")
+    except user_store.UserStoreError as exc:
+        if "current password" in str(exc):
+            _failures.setdefault(_client(), []).append(time.time())
+            time.sleep(0.4)
+        return _render_change(nxt, str(exc), 400)
+    except Exception:                                  # noqa: BLE001
+        return _render_change(nxt, "The password could not be changed right now. Please try again.", 500)
+    session["tal_must_change"] = False
+    return redirect(nxt)
 
 
 def _logout_view():
@@ -520,3 +584,64 @@ _LOGIN_HTML = """<!doctype html>
 <footer>&copy; 2026 Titanium Analytics. Copyright protected. All rights reserved.</footer>
 </body></html>
 """
+
+_CHANGE_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Choose your password - Extreme &amp; Change Analytics Lab</title>
+<style>
+  :root { --g:#1f2a33; --line:#d5dbe1; --signal:#2f6fed; --muted:#5d6975; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; grid-template-rows:auto 1fr auto; background:#edf0f3; color:var(--g);
+         font-family:"Segoe UI Variable Text","Segoe UI",system-ui,Arial,sans-serif; }
+  header { color:#eef2f5; border-bottom:3px solid var(--signal);
+           background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px),
+                      linear-gradient(180deg,#334350,var(--g)); }
+  header > div { max-width:1100px; margin:0 auto; padding:20px 24px; display:flex; align-items:center; gap:16px; }
+  .mark { width:44px; height:44px; border-radius:9px; display:grid; place-items:center;
+          background:linear-gradient(145deg,#b9c3cc,#7e8a96 55%,#aab5bf); color:var(--g);
+          font:700 19px Bahnschrift,"Segoe UI",Arial,sans-serif; box-shadow:inset 0 1px 0 rgba(255,255,255,.6); }
+  header small { display:block; color:#a9b6c2; font:13px Bahnschrift,"Segoe UI",Arial,sans-serif; }
+  header strong { font:600 20px Bahnschrift,"Segoe UI",Arial,sans-serif; }
+  main { display:grid; place-items:start center; padding:56px 16px; }
+  form { width:100%; max-width:380px; background:#fff; border:1px solid var(--line); border-radius:6px; padding:28px; }
+  h1 { font:600 21px Bahnschrift,"Segoe UI",Arial,sans-serif; margin:0 0 4px; }
+  p.sub { margin:0 0 20px; color:var(--muted); font-size:13.5px; }
+  label + input + label, input + label { margin-top:14px; }
+  label { display:block; font-size:12.5px; font-weight:600; color:#3a4753; margin-bottom:6px; }
+  input[type=password], input[type=text] { width:100%; height:40px; padding:0 12px; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:15px; }
+  input[type=password]:focus, input[type=text]:focus { outline:none; border-color:var(--signal); box-shadow:0 0 0 3px rgba(47,111,237,.18); }
+  button { margin-top:16px; width:100%; height:42px; border:0; border-radius:6px; background:var(--signal); color:#fff;
+           font:600 15px "Segoe UI",Arial,sans-serif; cursor:pointer; }
+  button:hover { background:#2159c9; }
+  .err { margin:0 0 14px; padding:9px 12px; border-radius:6px; background:#fde5e3; color:#a1261c; font-size:13.5px; }
+  .detail { margin:-6px 0 14px; font:11.5px Consolas,monospace; color:#5d6975; word-break:break-all; }
+  .logo { height:64px; width:auto; display:block; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,.35);
+          margin-left:-12px; margin-right:30px; }
+  footer { text-align:center; padding:18px 16px 24px; color:#5d6975; font-size:12.5px; }
+</style></head>
+<body>
+<header><div><img class="logo" src="/static/img/titanium_logo_web.png" alt="Titanium Analytics"><div><small>Titanium Analytics</small><strong>Extreme &amp; Change Analytics Lab</strong></div></div></header>
+<main>
+<form method="post" action="/account/change-password">
+  <h1>Choose your own password</h1>
+  <p class="sub">You signed in as <b>{{user}}</b> with a temporary password. Choose your own password to continue.</p>
+  {{error}}
+  <label for="current">Temporary password (the one you just used)</label>
+  <input type="password" id="current" name="current" autocomplete="current-password" required autofocus>
+  <label for="new">New password</label>
+  <input type="password" id="new" name="new" autocomplete="new-password" minlength="{{min}}" required>
+  <p class="sub" style="margin:6px 0 0;font-size:12.5px">At least {{min}} characters, different from the temporary one. Only you will know it.</p>
+  <label for="again">New password again</label>
+  <input type="password" id="again" name="again" autocomplete="new-password" minlength="{{min}}" required>
+  <input type="hidden" name="csrf" value="{{csrf}}">
+  <input type="hidden" name="next" value="{{next}}">
+  <button type="submit">Save my password and continue</button>
+  <p class="sub" style="margin:14px 0 0;text-align:center"><a href="/logout" style="color:#5d6975">Log out instead</a></p>
+</form>
+</main>
+<footer>&copy; 2026 Titanium Analytics. Copyright protected. All rights reserved.</footer>
+</body></html>
+"""
+

@@ -5,6 +5,7 @@ security_admin.py - the Security tab (admins only): the app's users in the datab
   GET  /api/security/users                  all users (never the password hash)
   POST /api/security/users                  add: user_name, password, role, display_name, email, tabs
   POST /api/security/users/<id>             change: role, active, display_name, email, tabs
+                                            {"active": false} = Deactivate (logical delete), {"active": true} = Activate
                                             tabs: the client's pages, e.g. ["analysis", "history"] = TS only
                                             customers: the client's customers, e.g. ["La-Z-Boy"] - they see
                                             only those customers' runs and summaries, and their own
@@ -21,7 +22,7 @@ from __future__ import annotations
 import csv
 import io
 
-from flask import Blueprint, Response, jsonify, request, session
+from flask import Blueprint, Response, g, jsonify, request, session
 
 from app.services import user_store
 from app.services.user_store import UserStoreError
@@ -85,6 +86,8 @@ def change_user(user_id: int):
                                   role=d.get("role"), active=d.get("active"),
                                   display_name=d.get("display_name"), email=d.get("email"), tabs=d.get("tabs"),
                                   customers=d.get("customers"))
+    if [k for k in d if d.get(k) is not None] == ["active"]:   # the Activate / Deactivate button
+        g.act_detail = f"{user.get('UserName')} {'activated' if user.get('IsActive') else 'deactivated'}"
     return jsonify({"user": user})
 
 
