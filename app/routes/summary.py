@@ -90,11 +90,15 @@ def runs():
         return _read_error(exc)
     cust = (request.args.get("customer") or "").strip().lower()
     site = (request.args.get("site") or "").strip().lower()
+    from app.security import client_kinds
+    kinds = client_kinds()                     # a TS-only or WL-only client sees only those runs
     out = []
     for r in rows:
         d = hr._row(r)
         d["RunAt"] = hr._local(r.get("RunAtUtc"))
         d["kind"] = kind_of(d.get("ValueColumn") or "")
+        if str(d["kind"]).lower() not in kinds:
+            continue
         if cust and cust not in str(d.get("Customer") or "").lower():
             continue
         if site and site not in str(d.get("SiteName") or "").lower():

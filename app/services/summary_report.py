@@ -476,6 +476,8 @@ def build_xlsx(s: dict) -> bytes:
     sheet(wb.create_sheet("Limits and sources"), ["Limits of this review and sources"] + list(s["limits"]),
           ["Source", "Publisher", "Link"], [[r["title"], r["source"], r["url"]] for r in s["references"]],
           widths=[60, 40, 70])
+    from app.services.branding import brand_workbook
+    brand_workbook(wb, skip=())                # logo + copyright
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

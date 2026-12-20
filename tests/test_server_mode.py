@@ -125,14 +125,14 @@ def test_tampered_form_token_rejected(monkeypatch):
     assert r.status_code == 401 and b"not valid" in r.data
 
 
-def test_login_page_has_user_name_field_with_artak(monkeypatch):
+def test_login_page_has_an_empty_user_name_field(monkeypatch):
     c = server_client(monkeypatch)
     page = c.get("/login").data.decode()
-    assert 'name="username"' in page and 'value="Artak"' in page
+    assert 'name="username"' in page and 'value=""' in page and "Artak" not in page
     assert page.index('name="username"') < page.index('name="password"')
 
 
-def test_any_user_name_signs_in_as_artak_for_now(monkeypatch):
+def test_config_admin_password_signs_in_as_artak_with_any_user_name(monkeypatch):
     import re
     c = server_client(monkeypatch)
     page = c.get("/login").data.decode()
@@ -150,5 +150,64 @@ def test_wrong_password_keeps_the_typed_user_name(monkeypatch):
     token = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
     r = c.post("/login", data={"username": "Maria <b>", "password": "wrong", "csrf": token, "next": "/"})
     body = r.data.decode()
-    assert r.status_code == 401 and "That password is not correct." in body
+    assert r.status_code == 401 and "That user name or password is not correct." in body
     assert 'value="Maria &lt;b&gt;"' in body                      # shown again, safely escaped
+
+
+# ------------------------------------------------------------------ client role
+def client_role_app(monkeypatch):
+    monkeypatch.setenv("APP_CLIENT_PASSWORD", "client-pass")
+    return server_client(monkeypatch)
+
+
+def test_client_password_signs_in_as_client(monkeypatch):
+    c = client_role_app(monkeypatch)
+    assert login(c, "client-pass").status_code == 302
+    with c.session_transaction() as s:
+        assert s["tal_role"] == "client"
+    page = c.get("/").data.decode()
+    assert "window.TAL_ROLE = 'client'" in page and 'data-tab="utility"' in page   # hidden by the style
+
+
+def test_admin_password_is_still_admin(monkeypatch):
+    c = client_role_app(monkeypatch)
+    login(c, "s3cret-pass")
+    with c.session_transaction() as s:
+        assert s["tal_role"] == "admin"
+    assert "TAL_ROLE" not in c.get("/").data.decode()
+    assert c.post("/api/evaluation", json={}).status_code != 403
+
+
+def test_client_is_kept_out_of_admin_and_maintenance(monkeypatch):
+    c = client_role_app(monkeypatch)
+    login(c, "client-pass")
+    for path in ("/api/converter/inspect", "/api/source/load", "/api/due-diligence", "/api/evaluation",
+                 "/api/history/cost-results/refresh", "/api/ai-report/open-folder", "/api/wl/inspect",
+                 "/api/wl/use_converted"):
+        r = c.post(path, json={})
+        assert r.status_code == 403, path
+    for path in ("/api/converter/settings", "/api/source/status", "/api/wl/export/abc", "/static/build_info.json"):
+        assert c.get(path).status_code == 403, path
+    r = c.get("/wl?view=utility")
+    assert r.status_code == 403
+
+
+def test_client_keeps_the_analytics(monkeypatch):
+    c = client_role_app(monkeypatch)
+    login(c, "client-pass")
+    assert c.get("/").status_code == 200
+    assert c.get("/wl").status_code == 200
+    assert c.get("/wl?view=history").status_code == 200
+    for path in ("/api/analyze", "/api/report", "/api/insights", "/api/history/save-analysis", "/api/summary/generate"):
+        assert c.post(path, json={}).status_code != 403, path
+
+
+def test_no_client_password_means_no_client_login(monkeypatch):
+    c = server_client(monkeypatch)
+    assert login(c, "").status_code == 401
+
+
+def test_client_password_must_differ(monkeypatch):
+    monkeypatch.setenv("APP_CLIENT_PASSWORD", "s3cret-pass")
+    with pytest.raises(ServerConfigError):
+        server_client(monkeypatch)

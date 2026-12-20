@@ -268,6 +268,8 @@ def build_xlsx(markdown: str, chart_png: bytes | None, table: pd.DataFrame | Non
         from app.services import ai_anomaly
         ai_anomaly.add_sheet(wb, ai, 2 if cost else 1)
     pending = _data_sheet(wb, table) if include_data and table is not None and len(table) else None
+    from app.services.branding import brand_workbook
+    brand_workbook(wb, skip=("Data",))         # logo + copyright (Data: rows are added by xlsx_fast)
     buf = io.BytesIO()
     wb.save(buf)
     if pending is None:

@@ -117,7 +117,7 @@ if (-not $SkipServer) {
 if ($Commit) {
     Step "Commit and push to GitHub (dev)"
     git add -A
-    $private = git diff --cached --name-only | Where-Object { $_ -match 'config\.local\.ini|\.venv/|^dist/|^build/|^deploy_package/|\.bak$' }
+    $private = git diff --cached --name-only | Where-Object { $_ -match 'config\.local\.ini(?!\.example)|\.venv/|^dist/|^build/|^deploy_package/|\.bak$' }
     if ($private) { git reset -q; Fail "These must not be committed: $($private -join ', '). Add them to .gitignore." }
     $secret = git grep --cached -n -I -E "sk-[A-Za-z0-9_-]{20,}"
     if ($secret) { git reset -q; Fail "An API key is staged: $secret" }

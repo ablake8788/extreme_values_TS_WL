@@ -59,7 +59,7 @@ def test_word_and_excel_files_with_ai_style_names():
     rep = wb["Report"]
     col_a = [rep.cell(i, 1).value for i in range(1, rep.max_row + 1)]
     assert "3. Findings" in col_a and "4. Recommendations" in col_a and "Max time gap" in col_a
-    assert len(rep._images) == 1
+    assert len(rep._images) == 2                                       # the chart + the Titanium Analytics logo
     data = wb["Data"]
     assert data.cell(1, 1).value == "Timestamp" and data.cell(1, 2).value == "Value"
     assert data.max_row == 299 + 1                                      # kept readings + header

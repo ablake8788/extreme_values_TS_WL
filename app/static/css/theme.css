@@ -288,6 +288,17 @@ body .dl td.num { font-variant-numeric: tabular-nums; }
 body .dl tbody tr.dl-x { background: #fffaf1; box-shadow: inset 3px 0 0 var(--ti-amber); }
 body .cx .cx-foot, body .dl .dl-foot { color: var(--ti-muted); }
 
+/* ------------------------------------------------------------ logo + copyright */
+img.ti-mark.ti-logo {
+  width: auto; height: 72px; padding: 0; background: none; border-radius: 8px; display: block;
+  box-shadow: 0 2px 8px rgba(0,0,0,.35);
+  margin-left: -16px; margin-right: 34px;          /* further left, well away from the title */
+}
+/* tab bar: tabs keep their whole name (wrap to a second line instead of squeezing) */
+#talTabs { flex-wrap: wrap; row-gap: 4px; }
+#talTabs button { flex: 0 0 auto; white-space: nowrap; height: auto !important; min-height: 38px; padding: 0 14px !important; }
+body > footer .ti-copy { margin-top: 6px; font-weight: 600; color: var(--ti-graphite, #1f2a33); }
+
 /* ------------------------------------------------------------ footer */
 body > footer {
   max-width: 1320px; margin: 8px auto 0; padding: 18px 28px 28px;

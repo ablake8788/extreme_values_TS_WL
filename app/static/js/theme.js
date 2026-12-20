@@ -27,10 +27,10 @@
   function brandHeader() {
     const inner = document.querySelector('body > header > div');
     if (!inner || inner.querySelector('.ti-mark')) return;
-    const mark = document.createElement('div');
-    mark.className = 'ti-mark';
-    mark.setAttribute('aria-hidden', 'true');
-    mark.textContent = 'Ti';
+    const mark = document.createElement('img');           // Titanium Analytics logo
+    mark.className = 'ti-mark ti-logo';
+    mark.src = '/static/img/titanium_logo_web.png';
+    mark.alt = 'Titanium Analytics';
     inner.insertBefore(mark, inner.firstChild);
     const eyebrow = inner.querySelector('.eyebrow');
     if (eyebrow) eyebrow.textContent = 'Titanium Analytics';

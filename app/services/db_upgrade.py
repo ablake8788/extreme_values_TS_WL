@@ -7,7 +7,9 @@ so a deploy does not need the database tool.
   upgrade()          runs the upgrade scripts whose objects are missing, in order:
                        1.3  database/reports/04_summary_reports_v1_3.sql  (ta.SummaryReport)
                        1.4  database/reports/05_cost_results_v1_4.sql     (ta.CostResult + views)
-                     Both scripts only add objects and are safe to run again.
+                       1.5  database/reports/06_security_users_v1_5.sql   (ta.AppUser: sign-ins and roles)
+                       1.6  database/reports/07_client_pages_v1_6.sql     (ta.AppUser.AllowedTabs: client pages)
+                     The scripts only add objects and are safe to run again.
   backfill()         fills ta.CostResult for runs saved before it existed (missing only)
 
 Command line (from the app folder):
@@ -32,7 +34,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# every object of the full 1.4 image (same list as step 29 of 00_full_database_build.sql)
+# every object of the full 1.4 image (same list as step 29 of 00_full_database_build.sql), plus 1.5
 OBJECTS = [
     ("ta.Site", "U"), ("ta.Sensor", "U"), ("ta.SourceFile", "U"), ("stg.RawReading", "U"),
     ("ta.RawReading", "U"), ("ta.ReferenceDocument", "U"), ("ta.AnalysisRun", "U"),
@@ -42,6 +44,8 @@ OBJECTS = [
     ("ta.vw_RunHistory", "V"), ("ta.vw_SummaryReport", "V"), ("ta.vw_CostResult", "V"),
     ("ta.vw_CostBySiteMonth", "V"),
     ("ta.usp_LoadRawReadings", "P"), ("ta.usp_LoadAnalysisResults", "P"),
+    ("ta.AppUser", "U"), ("ta.AppUserAudit", "U"), ("ta.vw_AppUser", "V"),
+    ("ta.AppUser.AllowedTabs", "C"),          # kind C = a column (table.column)
 ]
 
 # columns that mark versions 1.1 and 1.2 (not upgraded automatically)
@@ -53,6 +57,10 @@ UPGRADES = [
      [("ta.SummaryReport", "U"), ("ta.vw_SummaryReport", "V")]),
     ("1.4", "database/reports/05_cost_results_v1_4.sql",
      [("ta.CostResult", "U"), ("ta.vw_CostResult", "V"), ("ta.vw_CostBySiteMonth", "V")]),
+    ("1.5", "database/reports/06_security_users_v1_5.sql",
+     [("ta.AppUser", "U"), ("ta.AppUserAudit", "U"), ("ta.vw_AppUser", "V")]),
+    ("1.6", "database/reports/07_client_pages_v1_6.sql",
+     [("ta.AppUser.AllowedTabs", "C")]),
 ]
 
 _GO = re.compile(r"^\s*GO\s*;?\s*(?:--.*)?$", re.I | re.M)
@@ -72,6 +80,9 @@ def batches(sql: str, database: str) -> list[str]:
 
 
 def _present(cur, name: str, kind: str) -> bool:
+    if kind == "C":                               # a column: "schema.table.column"
+        table, col = name.rsplit(".", 1)
+        return _col(cur, table, col)
     return cur.execute("SELECT OBJECT_ID(?, ?)", name, kind).fetchone()[0] is not None
 
 
@@ -113,7 +124,7 @@ def check(cur, say=print) -> list[str]:
     if missing:
         say(f"BAD  database objects: {len(OBJECTS) - len(objs)} of {len(OBJECTS)} present; missing: {', '.join(missing)}")
     else:
-        say(f"OK   database objects: all {len(OBJECTS)} present (version 1.4)")
+        say(f"OK   database objects: all {len(OBJECTS)} present (version 1.6)")
     return missing
 
 

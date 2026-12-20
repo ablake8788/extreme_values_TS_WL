@@ -968,6 +968,8 @@ def build_xlsx_report(raw: pd.DataFrame, facts: dict | None, text, location: str
         from app.services import ai_anomaly
         ai_anomaly.add_sheet(wb, ai, 2 if cost else 1)
     wb.active = 0
+    from app.services.branding import brand_workbook
+    brand_workbook(wb, skip=("Data",))         # logo + copyright (Data: rows are added by xlsx_fast)
     buf = io.BytesIO()
     wb.save(buf)
     if include_data:

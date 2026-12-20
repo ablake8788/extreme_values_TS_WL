@@ -9,6 +9,14 @@ the .exe) it does nothing. In server mode it:
   - trusts GoDaddy's proxy headers (https, client address)
   - deletes uploaded files older than upload_max_age_hours
   - adds a "Log out" button to the app page
+  - two roles: the admin password opens everything; the client password
+    opens the analytics and all its reports, without the admin and
+    maintenance parts (CLIENT_BLOCKED on the server, CLIENT_HIDDEN on the page)
+  - users with their own user name, password and role are kept in the history
+    database (ta.AppUser, services/user_store.py) and managed on the Security
+    tab by admins. The passwords in config.local.ini keep working next to them
+    (admin password = admin, client password = client), so the app can always
+    be opened, also when the database is down.
 """
 from __future__ import annotations
 
@@ -29,6 +37,39 @@ from .server_settings import ServerSettings, load_settings
 OPEN_PATHS = {"/login", "/login/check", "/logout", "/healthz"}
 FORM_MAX_AGE = 2 * 3600  # a sign-in form stays valid for 2 hours
 _failures: dict[str, list[float]] = {}
+
+# ------------------------------------------------------------------ roles
+ADMIN, CLIENT = "admin", "client"
+# Server side: a client gets 403 for these (path prefixes). Everything else is the same as admin.
+CLIENT_BLOCKED = (
+    "/api/converter/",                      # TS / WL Utility: file converter, save to history database
+    "/api/wl/inspect", "/api/wl/export/",   # WL Utility: check an export, download its readings
+    "/api/wl/use_converted",
+    "/api/source/",                         # Live system (ScyllaDB / InfluxDB)
+    "/api/due-diligence", "/api/evaluation",  # reports on the app itself
+    "/api/history/cost-results/refresh",    # database upkeep (ta.CostResult)
+    "/api/ai-report/open-folder",           # opens a folder on the server
+    "/static/build_info.json",              # build information
+    "/api/security/",                       # Security tab: users and roles
+)
+# The tab pages a client can be given (user_store.CLIENT_TABS) and what each one needs on the server.
+# A client without a page gets 403 for its paths (and the tab is hidden).
+PAGE_PATHS = {
+    "analysis": ("/api/upload",),                                        # TS Analysis: upload a file
+    "wl_analysis": ("/api/wl/upload",),                                  # WL Analysis: upload a water leak file
+    "summary": ("/api/summary/", "/api/history/summary-chart"),          # Analytics TS & WL Summary
+}
+USER_RECHECK_SECONDS = 300   # a database user who is disabled or changed is signed out / updated within 5 minutes
+# Page side: what a client does not see (the same parts as CLIENT_BLOCKED).
+CLIENT_HIDDEN = ", ".join([
+    '#talTabs [data-tab="utility"]', '#talTabs [data-tab="wl_utility"]', "#utilityPanel", "#wlUtilityPanel",
+    ".source-toggle", "#liveSource",
+    "#dueDiligencePanel", "#evaluationPanel",
+    '[data-su="costfill"]', 'label.su-check:has([data-su="costall"])', '[data-su="costmsg"]',
+    '[data-act="folder"]',
+    'body > button[aria-label="Build information"]',
+    '#talTabs [data-tab="security"]', "#securityPanel",
+])
 _last_cleanup = [0.0]
 
 
@@ -70,13 +111,98 @@ def _form_signer() -> URLSafeTimedSerializer:
 
 def _guard():
     _cleanup_uploads()
-    if request.path in OPEN_PATHS:
+    if request.path in OPEN_PATHS or request.path.startswith("/static/img/"):   # the logo shows on the sign-in page
         return None
+    if session.get("tal_auth") and not _user_still_ok():
+        session.clear()
     if session.get("tal_auth"):
+        if role() == CLIENT and _client_blocked():
+            if request.path.startswith("/api/") or request.path.startswith("/static/"):
+                return jsonify({"error": "This part of the app is not available for your account."}), 403
+            return ("This page is not available for your account.", 403, {"Content-Type": "text/plain"})
         return None
     if request.path.startswith("/api/"):
         return jsonify({"error": "Your session has ended. Please log in again."}), 401
     return redirect("/login?next=" + _safe_next(request.path))
+
+
+def role() -> str:
+    """admin or client. Sessions from before roles existed were signed in with the admin password."""
+    return CLIENT if session.get("tal_role") == CLIENT else ADMIN
+
+
+def tabs() -> list[str]:
+    """The tab pages of the signed-in client (all of them for the shared client password)."""
+    from .services.user_store import CLIENT_TABS
+    have = session.get("tal_tabs")
+    return [k for k in CLIENT_TABS if k in have] if isinstance(have, list) and have else list(CLIENT_TABS)
+
+
+def client_kinds() -> set[str]:
+    """Which saved runs the signed-in user may see: {"ts", "wl"} for admins and local mode;
+    for a client, TS if they have a TS page, WL if they have a WL page."""
+    try:
+        if not session.get("tal_auth") or role() != CLIENT:
+            return {"ts", "wl"}
+    except RuntimeError:                                                 # no request (tests, command line)
+        return {"ts", "wl"}
+    have = set(tabs())
+    out = set()
+    if {"analysis", "history"} & have:
+        out.add("ts")
+    if {"wl_analysis", "wl_history"} & have:
+        out.add("wl")
+    return out or {"ts", "wl"}                                           # Summary only: everything it shows
+
+
+def _page_blocked() -> bool:
+    """For a client: does this request belong to a tab page they were not given?"""
+    have, path = set(tabs()), request.path
+    for page, prefixes in PAGE_PATHS.items():
+        if page not in have and any(path == p.rstrip("/") or path.startswith(p) for p in prefixes):
+            return True
+    if path == "/wl":                                                    # the WL tabs' frames
+        view = request.args.get("view") or "analysis"
+        return ("wl_history" if view == "history" else "wl_analysis") not in have
+    if path.startswith("/api/history/") and path not in ("/api/history/status",):
+        kind = (request.args.get("kind") or "").lower()
+        if kind == "ts":
+            return "history" not in have
+        if kind == "wl":
+            return "wl_history" not in have
+        if path.startswith("/api/history/save-"):                        # Save to history: from an Analysis page
+            return not ({"analysis", "wl_analysis"} & have)
+        if path.startswith("/api/history/filters") or path == "/api/history/runs":
+            return not {"history", "wl_history"} <= have                 # all runs = both histories
+        return not ({"history", "wl_history", "summary"} & have)        # one run: any history page
+    return False
+
+
+def _user_still_ok() -> bool:
+    """Database users: still there and active? Their role may have changed. Checked every few minutes."""
+    uid = session.get("tal_uid")
+    if not uid or time.time() - session.get("tal_checked", 0) < USER_RECHECK_SECONDS:
+        return True
+    from .services import user_store
+    try:
+        user = user_store.get_user(uid)
+    except Exception:                               # noqa: BLE001 - database down: keep the sign-in for now
+        return True
+    if not user or not user["IsActive"]:
+        return False
+    session["tal_role"] = user["RoleName"]
+    session["tal_tabs"] = user.get("AllowedTabs")
+    session["tal_checked"] = time.time()
+    return True
+
+
+def _client_blocked() -> bool:
+    path = request.path
+    if any(path == p.rstrip("/") or path.startswith(p) for p in CLIENT_BLOCKED):
+        return True
+    if path == "/wl" and request.args.get("view") == "utility":         # WL Utility page
+        return True
+    return _page_blocked()
 
 
 def _safe_next(path: str) -> str:
@@ -95,6 +221,8 @@ def _after(response):
             and not response.direct_passthrough and request.path not in OPEN_PATHS):
         body = response.get_data()
         if b"</body>" in body and b"tal-logout" not in body:
+            if role() == CLIENT and b"<head>" in body:    # in <head>: the page's scripts see TAL_ROLE before they run
+                body = body.replace(b"<head>", b"<head>" + _client_snippet(), 1)
             response.set_data(body.replace(b"</body>", _LOGOUT_SNIPPET + b"</body>", 1))
     return response
 
@@ -105,6 +233,14 @@ _LOGOUT_SNIPPET = (
     b'border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font:600 13px '
     b'\'Segoe UI\',Arial,sans-serif;cursor:pointer">Log out</button></form>'
 )
+
+
+def _client_snippet() -> bytes:
+    import json
+    from .services.user_store import CLIENT_TABS
+    hidden = [CLIENT_HIDDEN] + [f'#talTabs [data-tab="{k}"]' for k in CLIENT_TABS if k not in tabs()]
+    return ("<style>" + ", ".join(hidden) + " { display: none !important; }</style>"
+            f"<script>window.TAL_ROLE = 'client'; window.TAL_TABS = {json.dumps(tabs())};</script>").encode("utf-8")
 
 
 # ------------------------------------------------------------------ login
@@ -122,18 +258,52 @@ def _locked_for() -> int:
     return 0
 
 
-def _password_ok(given: str) -> bool:
-    s = _settings()
-    if s.password_hash:
+def _matches(given: str, plain: str, hashed: str) -> bool:
+    if hashed:
         try:
-            return check_password_hash(s.password_hash, given)
+            return check_password_hash(hashed, given)
         except (ValueError, TypeError):
             return False
-    return hmac.compare_digest(given.encode("utf-8"), s.password.encode("utf-8"))
+    if not plain:
+        return False
+    return hmac.compare_digest(given.encode("utf-8"), plain.encode("utf-8"))
 
 
-# The sign-in page has a User name field, but for now only the password is
-# checked: whatever is typed there, the signed-in user is DEFAULT_USER.
+def _role_for(given: str) -> str | None:
+    """admin for the admin password, client for the client password, None otherwise."""
+    s = _settings()
+    if _matches(given, s.password, s.password_hash):
+        return ADMIN
+    if _matches(given, s.client_password, s.client_password_hash):
+        return CLIENT
+    return None
+
+
+def _password_ok(given: str) -> bool:
+    return _role_for(given) is not None
+
+
+def _sign_in(user_name: str, given: str):
+    """(role, user name, database user id) for a right sign-in, else None.
+    The passwords in config.local.ini first (any user name), then the users in the database."""
+    who = _role_for(given)
+    if who:
+        return who, (DEFAULT_USER if who == ADMIN else "Client"), None, None
+    from .services import user_store
+    if not user_name or not user_store.enabled():
+        return None
+    try:
+        user = user_store.authenticate(user_name, given)
+    except Exception as exc:                        # noqa: BLE001 - database down: only the config passwords work
+        current_app.logger.warning("User database sign-in not available: %s", str(exc)[:200])
+        return None
+    if not user:
+        return None
+    return user["RoleName"], user["UserName"], user["AppUserId"], user.get("AllowedTabs")
+
+
+# The user name is checked for the users in the database (Security tab). With the
+# admin password from config.local.ini, whatever is typed there, the signed-in user is DEFAULT_USER.
 DEFAULT_USER = "Artak"
 
 
@@ -145,7 +315,7 @@ def _render_login(nxt: str, error: str = "", status: int = 200, detail: str = ""
     if detail:
         extra += f'<p class="detail">{escape(detail)}</p>'
     html = (_LOGIN_HTML.replace("{{csrf}}", token).replace("{{next}}", escape(nxt))
-            .replace("{{user}}", escape((user or DEFAULT_USER)[:80])).replace("{{error}}", extra))
+            .replace("{{user}}", escape((user or "")[:80])).replace("{{error}}", extra))
     return Response(html, status=status, mimetype="text/html")
 
 
@@ -155,7 +325,7 @@ def _login_view():
         return redirect(nxt)
     if request.method != "POST":
         return _render_login(nxt)
-    typed = request.form.get("username", "").strip()      # shown again on errors; not checked yet
+    typed = request.form.get("username", "").strip()      # shown again on errors
     wait = _locked_for()
     if wait:
         return _render_login(nxt, f"Too many attempts. Try again in {max(1, round(wait / 60))} minute(s).", 401, user=typed)
@@ -165,17 +335,25 @@ def _login_view():
         return _render_login(nxt, "The form expired. Please try again.", 401, user=typed)
     except BadSignature:
         return _render_login(nxt, "The form was not valid. Please try again.", 401, user=typed)
-    if _password_ok(request.form.get("password", "")):
+    found = _sign_in(typed, request.form.get("password", ""))
+    if found:
+        who, name, uid, pages = found
         session.clear()
         session.permanent = True
         session["tal_auth"] = True
-        session["tal_user"] = DEFAULT_USER                # the typed user name is ignored for now
+        session["tal_role"] = CLIENT if who == CLIENT else ADMIN
+        session["tal_user"] = name
+        if pages:
+            session["tal_tabs"] = pages
+        if uid:
+            session["tal_uid"] = uid
+            session["tal_checked"] = time.time()
         _failures.pop(_client(), None)
         # Confirm the browser really kept the sign-in before going on.
         return redirect("/login/check?next=" + nxt)
     _failures.setdefault(_client(), []).append(time.time())
     time.sleep(0.4)
-    return _render_login(nxt, "That password is not correct.", 401, user=typed)
+    return _render_login(nxt, "That user name or password is not correct.", 401, user=typed)
 
 
 def _login_check_view():
@@ -228,7 +406,7 @@ _LOGIN_HTML = """<!doctype html>
 <style>
   :root { --g:#1f2a33; --line:#d5dbe1; --signal:#2f6fed; --muted:#5d6975; }
   * { box-sizing: border-box; }
-  body { margin:0; min-height:100vh; display:grid; grid-template-rows:auto 1fr; background:#edf0f3; color:var(--g);
+  body { margin:0; min-height:100vh; display:grid; grid-template-rows:auto 1fr auto; background:#edf0f3; color:var(--g);
          font-family:"Segoe UI Variable Text","Segoe UI",system-ui,Arial,sans-serif; }
   header { color:#eef2f5; border-bottom:3px solid var(--signal);
            background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px),
@@ -252,22 +430,26 @@ _LOGIN_HTML = """<!doctype html>
   button:hover { background:#2159c9; }
   .err { margin:0 0 14px; padding:9px 12px; border-radius:6px; background:#fde5e3; color:#a1261c; font-size:13.5px; }
   .detail { margin:-6px 0 14px; font:11.5px Consolas,monospace; color:#5d6975; word-break:break-all; }
+  .logo { height:64px; width:auto; display:block; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,.35);
+          margin-left:-12px; margin-right:30px; }
+  footer { text-align:center; padding:18px 16px 24px; color:#5d6975; font-size:12.5px; }
 </style></head>
 <body>
-<header><div><div class="mark" aria-hidden="true">Ti</div><div><small>Titanium Analytics</small><strong>Extreme &amp; Change Analytics Lab TS &amp; WL</strong></div></div></header>
+<header><div><img class="logo" src="/static/img/titanium_logo_web.png" alt="Titanium Analytics"><div><small>Titanium Analytics</small><strong>Extreme &amp; Change Analytics Lab TS &amp; WL</strong></div></div></header>
 <main>
 <form method="post" action="/login">
   <h1>Sign in</h1>
   <p class="sub">Enter your user name and the access password to continue.</p>
   {{error}}
   <label for="username">User name</label>
-  <input type="text" id="username" name="username" value="{{user}}" autocomplete="username" maxlength="80" spellcheck="false">
+  <input type="text" id="username" name="username" value="{{user}}" autocomplete="username" maxlength="80" spellcheck="false" autofocus>
   <label for="password">Password</label>
-  <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
+  <input type="password" id="password" name="password" autocomplete="current-password" required>
   <input type="hidden" name="csrf" value="{{csrf}}">
   <input type="hidden" name="next" value="{{next}}">
   <button type="submit">Sign in</button>
 </form>
 </main>
+<footer>&copy; 2026 Titanium Analytics. Copyright protected. All rights reserved.</footer>
 </body></html>
 """

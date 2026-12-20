@@ -15,6 +15,8 @@ import datetime as dt
 import html
 import io
 
+from app.services.branding import COPYRIGHT, logo_bytes
+
 CSS = """
 body { font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; color: #1f2a33; margin: 24px auto; max-width: 960px; }
 h1 { font-size: 15pt; color: #1F3B63; margin: 18px 0 6px; } h2 { font-size: 12.5pt; margin: 14px 0 4px; } h3 { font-size: 11pt; margin: 10px 0 4px; }
@@ -30,6 +32,8 @@ img { max-width: 100%; height: auto; display: block; margin: 8px auto; page-brea
 .bar { position: sticky; top: 0; background: #f3f7ff; border: 1px solid #c9d8f6; padding: 8px 12px; border-radius: 6px; margin-bottom: 14px;
        display: flex; gap: 10px; align-items: center; font-size: 10pt; }
 .bar button { font: inherit; padding: 4px 12px; cursor: pointer; }
+.brand { display: block; height: 56px; width: auto; margin: 0 0 12px; }
+.copy { margin-top: 24px; padding-top: 8px; border-top: 1px solid #c9d0d8; text-align: center; color: #5d6975; font-size: 8.5pt; }
 @media print { .bar { display: none; } body { margin: 0; max-width: none; } }
 """
 
@@ -39,8 +43,15 @@ def _page(title: str, body: str) -> str:
     return (f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{t}</title><style>{CSS}</style></head><body>"
             f"<div class='bar'><b>{t}</b><span style='margin-left:auto'></span>"
             f"<button onclick='window.print()'>Print</button><button onclick='window.close()'>Close</button></div>"
-            f"{body}<script>window.addEventListener('load',function(){{setTimeout(function(){{window.print();}},500);}});</script>"
+            f"{_brand()}{body}<div class='copy'>{html.escape(COPYRIGHT)}</div><script>window.addEventListener('load',function(){{setTimeout(function(){{window.print();}},500);}});</script>"
             f"</body></html>")
+
+
+def _brand() -> str:
+    logo = logo_bytes()
+    if not logo:
+        return ""
+    return f"<img class='brand' alt='Titanium Analytics' src='data:image/jpeg;base64,{base64.b64encode(logo).decode('ascii')}'>"
 
 
 def _img(blob: bytes, ctype: str = "image/png") -> str:

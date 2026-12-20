@@ -395,6 +395,8 @@ def build_xlsx(res: dict, location: str = "") -> bytes:
     if rows:
         sheet(wb.create_sheet("Counting rules"), head, rows + [(note,)], [70, 14, 14, 14, 14, 14],
               [None, n0, usd, usd, usd, usd])
+    from app.services.branding import brand_workbook
+    brand_workbook(wb, skip=())                # logo + copyright
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

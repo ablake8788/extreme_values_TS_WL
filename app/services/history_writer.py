@@ -762,6 +762,8 @@ def save_reports(run_id, files: list[tuple[str, bytes]], facts: dict, text, loca
         return {"error": str(exc)}
     if not settings.enabled or not (on_demand or settings.auto_save):
         return None
+    from app.services.branding import brand_file
+    files = [(n, brand_file(n, b)) for n, b in files]     # logo + copyright (Word), as in the downloads
     if isinstance(text, dict):
         text = ReportTextLike(**{k: text.get(k) for k in ("content", "source", "model", "removed_sentences", "note")})
     try:

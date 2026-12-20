@@ -10,7 +10,7 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dateOf = h => new Date(TA.T0 + h * 3600000);
   const ymd = d => d.toISOString().slice(0, 10);
-  const MARK = (id) => `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6875"/><stop offset="1" stop-color="#1f2a33"/></linearGradient><linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f6fed"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><path d="M32 3.5 56.7 17.75v28.5L32 60.5 7.3 46.25v-28.5z" fill="url(#${id}g)"/><path d="M32 9.6 51.4 20.8v22.4L32 54.4 12.6 43.2V20.8z" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.2"/><path d="M12.8 37.5h9.2l3.4-6.2 4.4 13.2 5.9-26.5 4.2 19.5h11.3" fill="none" stroke="url(#${id}b)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="35.7" cy="17.6" r="3.6" fill="#f5a524" stroke="#1f2a33" stroke-width="1.2"/></svg>`;
+  const CORPORATE_LOGO = document.getElementById("corporateLogo").getAttribute("src");
 
   // ------------------------------------------------------------------ data (fixed seed)
   const WLD = TA.wlData();
@@ -21,7 +21,6 @@
   const TSDEF = SERIES.map(s => TA.tsAnalyze(s));
 
   // ------------------------------------------------------------------ chrome: tabs, guide, toast
-  $('#markTop').innerHTML = MARK('mt');
   function show(tab, push = true) {
     if (!$('#' + tab)) tab = 'overview';
     $$('nav.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
@@ -324,7 +323,7 @@
       ['Reporting and history', 'Good', 'b-ok', 'Eight saved runs this year; cost by month published for reporting.'],
     ];
     const act = areas.filter(a => a[1] !== 'Good').length;
-    $('#paper').innerHTML = `<div class="rh"><span class="row" style="gap:8px"><span style="width:26px;display:inline-block">${MARK('mp')}</span><b style="color:#142033">Titanium Analytics</b></span><span>Analytics TS &amp; WL Summary · ${TA.SITE.customer}, ${TA.SITE.site} · 2025</span></div>
+    $('#paper').innerHTML = `<div class="rh"><img class="report-logo summary-logo" src="${CORPORATE_LOGO}" alt="Titanium Analytics — Real-time intelligence for smart operations" width="2048" height="682"><span>Analytics TS &amp; WL Summary · ${TA.SITE.customer}, ${TA.SITE.site} · 2025</span></div>
       <h2>Executive summary</h2>
       <p style="margin:8px 0 0;color:#2b3843">TS and WL analytics need attention in <b>${act} of ${areas.length}</b> areas. The largest cost is a small group of repeat leakers; two temperature sensors show a lasting setpoint shift.</p>
       <div class="exec"><div class="rate"><b>Action needed</b><small>Overall rating</small></div><div><b style="color:#1e8e4f">${usd(B.savings_per_year + TS.savings_per_year)}</b><small>Estimated savings a year</small></div><div><b>${usd(B.per_year + TS.per_year)}</b><small>Estimated cost a year (as is)</small></div>
@@ -339,7 +338,7 @@
         <li>Charged once per alert and only for alerts of 15 minutes or more, the leak cost would be ${usd(WL.rules.find(r => r.key === 'min15').perYear)} a year.</li></ul>
       <h3>What was tested and how</h3>
       <p style="font-size:13.5px;color:#2b3843;margin:8px 0 0">Six temperature series (hourly, 2025) against a weather-adjusted weekly baseline with |z| ≥ ${TSDEF[0].params.threshold}, persistence ≥ ${TSDEF[0].params.minRun} h and a 7-day shift test; ${WLD.sensors.length} leak sensors from the alert export, counted per sensor and day. Rates are the app's defaults.</p>
-      <p class="note" style="margin-top:24px">Illustrative data. Harbor Point Tower and Northwind Properties are fictional.</p>`;
+      <p class="note" style="margin-top:24px">Illustrative data. Harbor Point Tower and Northwind Properties are fictional.</p><div class="report-copyright">© 2026 Titanium Analytics. Copyright protected. All rights reserved.</div>`;
   }
   summaryRun();
   $('#printRep').onclick = () => window.print();

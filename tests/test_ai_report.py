@@ -245,7 +245,7 @@ def test_xlsx_report_builds_all_tabs(csv_text):
     assert mm["B8"].value == "Month" and mm["C9"].value == 14 * 96 - 48          # readings, as values
     assert wb["Data gaps"]["D11"].value == 1                                      # the 12-hour gap
     assert wb["Data"]["A8"].value == "Timestamp" and wb["Data"].max_row == 8 + 14 * 96 - 48
-    assert len(wb["Dashboard"]._images) == 4 and len(wb["Aug 2025"]._images) == 1
+    assert len(wb["Dashboard"]._images) == 5 and len(wb["Aug 2025"]._images) == 2   # + the Titanium Analytics logo
     ai = [c.value for c in wb["AI review"]["C"] if c.value]
     assert any("Data gap" in str(v) for v in ai)
     # without the readings

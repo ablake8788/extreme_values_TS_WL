@@ -11,6 +11,8 @@ Settings are read in this order; later sources win:
   mode               [app]    mode = local | server     APP_MODE
   password           [server] password = ...            APP_PASSWORD
   password hash      [server] password_hash = ...       APP_PASSWORD_HASH
+  client password    [server] client_password = ...     APP_CLIENT_PASSWORD
+  client pw hash     [server] client_password_hash=...  APP_CLIENT_PASSWORD_HASH
   secret key         [server] secret_key = ...          APP_SECRET_KEY
   domain             [server] domain = ...              APP_DOMAIN
   secure cookies     [server] secure_cookies = true     APP_SECURE_COOKIES
@@ -18,6 +20,11 @@ Settings are read in this order; later sources win:
   session length     [server] session_hours = 12        APP_SESSION_HOURS
 
 Never put the password or secret key in config.ini.
+
+Roles: the password (or password_hash) signs in as admin - everything. The
+client password (optional) signs in as client: the analytics and all its
+reports, without the admin and maintenance parts (see security.py
+CLIENT_BLOCKED). No client password set = no client sign-in.
 """
 from __future__ import annotations
 
@@ -79,6 +86,8 @@ class ServerSettings:
     mode: str = "local"
     password: str = ""
     password_hash: str = ""
+    client_password: str = ""
+    client_password_hash: str = ""
     secret_key: str = ""
     domain: str = ""
     secure_cookies: bool = False
@@ -97,6 +106,9 @@ class ServerSettings:
         problems = []
         if not (self.password or self.password_hash):
             problems.append("a password (APP_PASSWORD, or [server] password in config.local.ini)")
+        if self.client_password and self.client_password == self.password:
+            problems.append("a client password that is different from the admin password "
+                            "(APP_CLIENT_PASSWORD, or [server] client_password)")
         if len(self.secret_key) < 16:
             problems.append("a secret key of at least 16 characters "
                             "(APP_SECRET_KEY, or [server] secret_key in config.local.ini)")
@@ -139,6 +151,8 @@ def load_settings() -> ServerSettings:
         mode=mode,
         password=get("APP_PASSWORD", "server", "password", ""),
         password_hash=get("APP_PASSWORD_HASH", "server", "password_hash", ""),
+        client_password=get("APP_CLIENT_PASSWORD", "server", "client_password", ""),
+        client_password_hash=get("APP_CLIENT_PASSWORD_HASH", "server", "client_password_hash", ""),
         secret_key=get("APP_SECRET_KEY", "server", "secret_key", ""),
         domain=domain,
         # Secure cookies need HTTPS: on by default once a domain is set,

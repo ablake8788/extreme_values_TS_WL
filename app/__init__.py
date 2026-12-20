@@ -90,6 +90,8 @@ def create_app(config_class=Config):
     app.register_blueprint(costs_bp)
     from .routes.summary import summary_bp  # Analytics TS & WL Summary tab (report generator + saved summaries)
     app.register_blueprint(summary_bp)
+    from .routes.security_admin import security_admin_bp  # Security tab: users and roles in the database
+    app.register_blueprint(security_admin_bp)
     from .security import init_security  # web login (server mode only)
     init_security(app)
     return app

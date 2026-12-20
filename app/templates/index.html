@@ -164,7 +164,8 @@
     <div id="reportFindings"></div>
   </section>
 </main>
-<footer>Extreme &amp; Change Analytics Lab TS &amp; WL &middot; Implements the Consolidated Standardized Time-Series Analytics Framework.</footer>
+<footer>Extreme &amp; Change Analytics Lab TS &amp; WL &middot; Implements the Consolidated Standardized Time-Series Analytics Framework.
+  <div class="ti-copy">&copy; 2026 Titanium Analytics. Copyright protected. All rights reserved.</div></footer>
 <script src="{{ asset('js/busy.js') }}"></script>
 <script src="{{ asset('js/email.js') }}"></script>
 {% if wl %}<script src="{{ asset('js/wl_mode.js') }}"></script>
@@ -189,5 +190,6 @@
   {% if not wl %}<script src="{{ asset('js/water_leak.js') }}"></script>{% endif %}
   {% if not wl %}<script src="{{ asset('js/summary.js') }}"></script>{% endif %}
   <script src="{{ asset('js/history.js') }}"></script>
+  {% if not wl %}<script src="{{ asset('js/security_admin.js') }}"></script>{% endif %}
 </body>
 </html>

@@ -1,4 +1,5 @@
-// Titanium Analytics demo - one file that carries the whole demo page (index.html).
+// Titanium Analytics — one file that carries the branded demo page (index.html).
+// © 2026 Titanium Analytics. Copyright protected. All rights reserved.
 // Double-click: the page opens in its own window (Microsoft Edge app mode, no address bar),
 // or in the default browser when Edge is not there. Nothing is installed; no internet needed.
 package main
@@ -21,7 +22,10 @@ func main() {
 	if base, err := os.UserCacheDir(); err == nil { // %LOCALAPPDATA%
 		dir = filepath.Join(base, "Titanium Analytics Demo")
 	}
-	_ = os.MkdirAll(dir, 0o755)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		fail("Could not create the demo folder:\n" + dir + "\n" + err.Error())
+		return
+	}
 	file := filepath.Join(dir, "index.html")
 	if old, err := os.ReadFile(file); err != nil || !bytes.Equal(old, page) {
 		if err := os.WriteFile(file, page, 0o644); err != nil {
@@ -42,7 +46,7 @@ func main() {
 		}
 	}
 	// 2. the default browser
-	if exec.Command("rundll32", "url.dll,FileProtocolHandler", file).Start() == nil {
+	if exec.Command("rundll32", "url.dll,FileProtocolHandler", link).Start() == nil {
 		return
 	}
 	fail("Could not open a browser. Open this file yourself:\n" + file)
@@ -67,7 +71,7 @@ func browsers() []string {
 func fail(msg string) {
 	user32 := syscall.NewLazyDLL("user32.dll")
 	box := user32.NewProc("MessageBoxW")
-	t, _ := syscall.UTF16PtrFromString("Titanium Analytics demo")
+	t, _ := syscall.UTF16PtrFromString("Titanium Analytics")
 	m, _ := syscall.UTF16PtrFromString(msg)
 	box.Call(0, uintptr(unsafePointer(m)), uintptr(unsafePointer(t)), 0x10)
 }

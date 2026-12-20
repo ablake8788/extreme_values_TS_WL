@@ -494,7 +494,8 @@ $('downloadChartBtn').onclick = () => {
 
 $('downloadReportBtn').onclick = () => {
   if (!lastReport) return;
-  downloadBlob(new Blob([lastReport.markdown], { type: 'text/markdown' }), `${lastReport.base_name || 'analysis_report'}.md`);   // <base>_report_<dates>.md
+  const md = `${lastReport.markdown}\n\n---\n\n*© 2026 Titanium Analytics. Copyright protected. All rights reserved.*\n`;
+  downloadBlob(new Blob([md], { type: 'text/markdown' }), `${lastReport.base_name || 'analysis_report'}.md`);   // <base>_report_<dates>.md
 };
 
 function base64ToBlob(b64, mime) {

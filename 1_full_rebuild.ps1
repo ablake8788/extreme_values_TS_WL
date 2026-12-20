@@ -73,7 +73,7 @@ if ($Commit) {
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail "git is not installed or not on PATH." }
     $status = git status --short
     $status | ForEach-Object { Write-Host "  $_" }
-    if ($status -match 'config\.local\.ini') { Fail "config.local.ini is listed - it must never be committed. Check .gitignore, then commit by hand." }
+    if ($status -match 'config\.local\.ini(?!\.example)') { Fail "config.local.ini is listed - it must never be committed. Check .gitignore, then commit by hand." }
     git add -A
     $msg = "$Commit (build $build)"
     git commit -m $msg

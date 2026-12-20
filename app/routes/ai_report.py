@@ -69,7 +69,10 @@ def _report_path(token: str):
 
 def _store(data: bytes, name: str) -> str:
     """Keep the report for Open / Save as under a short name: <16 hex>.docx / .xlsx,
-    with the download name in <token>.name (long names would break Windows' 260-character path limit)."""
+    with the download name in <token>.name (long names would break Windows' 260-character path limit).
+    Word reports get the Titanium Analytics logo and copyright line here (services/branding.py)."""
+    from app.services.branding import brand_file
+    data = brand_file(name, data)
     token = secrets.token_hex(8)
     d = _report_dir()
     (d / f"{token}{Path(name).suffix.lower()}").write_bytes(data)
@@ -162,6 +165,8 @@ def _save_copy(folder, name: str, data: bytes) -> str:
     """Write a copy into the reports folder; returns the path or a '(not saved: ...)' note."""
     if not folder:
         return ""
+    from app.services.branding import brand_file
+    data = brand_file(name, data)                       # logo + copyright (Word)
     try:
         folder.mkdir(parents=True, exist_ok=True)
         target = folder / fit_name(folder, name)

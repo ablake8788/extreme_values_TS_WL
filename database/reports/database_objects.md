@@ -1,11 +1,11 @@
-# extreme_values_TS_WL – database objects (PBI_Projects, version 1.4)
+# extreme_values_TS_WL – database objects (PBI_Projects, version 1.6)
 
-Every object of the history database, as built by `database\reports\00_full_database_build.sql`. Generated from that script on 2026-12-14, so names, columns and types match it exactly.
+Every object of the history database, as built by `database\reports\00_full_database_build.sql` plus the upgrades `06_security_users_v1_5.sql` (users and roles) and `07_client_pages_v1_6.sql` (client pages). Generated from those scripts on 2026-12-19, so names, columns and types match them exactly.
 
 Charts in this folder:
 
 - `Functional_ERM_model.jpg` – functional ERM model: business entities, meaning, which app function creates them, relationships with verbs and cardinality.
-- `ERM_model.jpg` – technical entity-relationship model: all 14 tables with every column, primary and foreign keys.
+- `ERM_model.jpg` – technical entity-relationship model: all 16 tables with every column, primary and foreign keys.
 - `Database_architecture.jpg` – architecture: sources, app, staging, load procedures, tables, views and consumers.
 
 ![Database architecture](Database_architecture.jpg)
@@ -16,12 +16,13 @@ Charts in this folder:
 |---|---|---|
 | Database | 1 | PBI_Projects (compatibility level 130+, for the JSON functions) |
 | Schemas | 2 | `ta` (typed history), `stg` (staging, text as loaded) |
-| Tables | 14 | ta: ta.Site, ta.Sensor, ta.SourceFile, ta.RawReading, ta.ReferenceDocument, ta.AnalysisRun, ta.ResultFile, ta.AnalysisResult, ta.TimeGap, ta.Report, ta.SummaryReport, ta.CostResult; stg: stg.RawReading, stg.AnalysisResult |
-| Views | 7 | ta.vw_RawReading_SourceLayout, ta.vw_Reading, ta.vw_AnalysisResult_CsvLayout, ta.vw_RunHistory, ta.vw_SummaryReport, ta.vw_CostResult, ta.vw_CostBySiteMonth |
+| Tables | 16 | ta: ta.Site, ta.Sensor, ta.SourceFile, ta.RawReading, ta.ReferenceDocument, ta.AnalysisRun, ta.ResultFile, ta.AnalysisResult, ta.TimeGap, ta.Report, ta.SummaryReport, ta.CostResult, ta.AppUser, ta.AppUserAudit; stg: stg.RawReading, stg.AnalysisResult |
+| Views | 8 | ta.vw_RawReading_SourceLayout, ta.vw_Reading, ta.vw_AnalysisResult_CsvLayout, ta.vw_RunHistory, ta.vw_SummaryReport, ta.vw_CostResult, ta.vw_CostBySiteMonth, ta.vw_AppUser |
 | Stored procedures | 2 | ta.usp_LoadRawReadings, ta.usp_LoadAnalysisResults |
-| Indexes (besides primary keys / unique constraints) | 8 | UX_Sensor_Channel_External, IX_RawReading_Sensor_Utc, IX_AnalysisResult_Run_Time, IX_AnalysisResult_NotNormal, IX_Report_Run, IX_SummaryReport_Generated, IX_SummaryReport_Find, IX_CostResult_Month |
-| Constraints | 82 | 14 primary key, 22 default, 6 unique, 13 foreign key, 27 check |
-| Columns | 274 | in the 14 tables |
+| Indexes (besides primary keys / unique constraints) | 9 | UX_Sensor_Channel_External, IX_RawReading_Sensor_Utc, IX_AnalysisResult_Run_Time, IX_AnalysisResult_NotNormal, IX_Report_Run, IX_SummaryReport_Generated, IX_SummaryReport_Find, IX_CostResult_Month, IX_AppUserAudit_User |
+| Constraints | 91 | 16 primary key, 25 default, 7 unique, 14 foreign key, 29 check |
+| Columns | 294 | in the 16 tables |
+| App users and roles (v1.5 / v1.6) | 2 tables | ta.AppUser (user name, role admin \| client, password hash, AllowedTabs = client pages TS / WL / both), ta.AppUserAudit (sign-ins and changes); managed on the Security tab |
 | Security (server only, optional) | – | Windows login + database user for the app account (NT AUTHORITY\SYSTEM): db_datareader, db_datawriter, EXECUTE on schema ta (build step 28) |
 
 ## 2. Functional ERM model
@@ -44,6 +45,8 @@ The business view of the same database: what each entity means, which app functi
 | Report | ta.Report | a Word / Excel report of one run | Generate report, Save to history |
 | Summary report | ta.SummaryReport | Analytics TS &amp; WL Summary report for management | Summary tab: Save to the history |
 | Cost result | ta.CostResult | cost and savings of a run, in total and per month | last step of Save to history |
+| App user | ta.AppUser | a person who signs in: admin (every page) or client (only the pages an admin chose: TS, WL or both) | Security tab (admins) |
+| User audit | ta.AppUserAudit | sign-ins, failed sign-ins, adds, changes and password resets, and who did them | sign-in page, Security tab |
 
 | Relationship | Cardinality |
 |---|---|
@@ -55,6 +58,8 @@ The business view of the same database: what each entity means, which app functi
 | An analysis run is reported in reports and is priced as cost results | 1 : 0..* |
 | A results file is used by reports; a reference document guides the AI text of reports | 0..1 : 0..* |
 | Analysis runs are summarized in summary reports (run ids in SourcesJson, no constraint) | 0..* : 0..* |
+| An app user is recorded in user audit rows | 1 : 0..* |
+| An app user runs and saves analysis runs and generates reports and summary reports (RunBy / GeneratedBy = user name, no constraint) | 0..1 : 0..* |
 
 ## 3. Tables
 
@@ -74,6 +79,8 @@ The business view of the same database: what each entity means, which app functi
 | 12 | [ta.Report](#tareport) | Reports | 21 | ReportId | each Word / Excel report of a run + its facts |
 | 13 | [ta.SummaryReport](#tasummaryreport) | Reports | 27 | SummaryReportId | Analytics TS & WL Summary reports (tab: Analytics TS & WL Summary) |
 | 14 | [ta.CostResult](#tacostresult) | Cost and savings | 24 | CostResultId | cost and savings of each saved run: one row per run and per month (for reporting) |
+| 15 | [ta.AppUser](#taappuser) | Users and access | 13 | AppUserId | people who sign in: role admin \| client, password hash, client pages (AllowedTabs) |
+| 16 | [ta.AppUserAudit](#taappuseraudit) | Users and access | 7 | AppUserAuditId | sign-ins and user changes (who, what, when) |
 
 ## 4. Relationships
 
@@ -95,6 +102,8 @@ The business view of the same database: what each entity means, which app functi
 | ta.SourceFile | stg.RawReading | SourceFileId | – (logical, staging) | no |
 | ta.ResultFile | stg.AnalysisResult | ResultFileId | – (logical, staging) | no |
 | ta.AnalysisRun | ta.SummaryReport | run ids inside SourcesJson | – (logical) | yes |
+| ta.AppUser | ta.AppUserAudit | AppUserId | FK_AppUserAudit_User | yes (NULL allowed) |
+| ta.AppUser | ta.AnalysisRun, ta.Report, ta.SummaryReport | RunBy / GeneratedBy (user name) | – (logical) | yes |
 
 ## 5. Table details
 
@@ -660,6 +669,65 @@ Indexes:
 |---|---|---|---|---|
 | IX_CostResult_Month | no | PeriodType, MonthStart | AnalysisRunId, TotalCost, Savings |  |
 
+### ta.AppUser
+
+people who sign in: role admin | client, password hash, client pages (AllowedTabs, v1.6). Area: Users and access (v1.5 / v1.6). 13 columns.
+
+| # | Column | Type | Null | Key | Default | Description |
+|---|---|---|---|---|---|---|
+| 1 | AppUserId | int | no | PK identity |  | one row per user |
+| 2 | UserName | nvarchar(80) | no | unique |  | sign-in name: 3-80 letters, digits or . _ @ - |
+| 3 | DisplayName | nvarchar(120) | yes |  |  | the person's name |
+| 4 | Email | nvarchar(254) | yes |  |  | email address |
+| 5 | RoleName | varchar(20) | no |  |  | admin \| client |
+| 6 | PasswordHash | nvarchar(255) | no |  |  | werkzeug scrypt / pbkdf2 hash, never the password |
+| 7 | IsActive | bit | no |  | 1 | 0 = disabled (signed out within 5 minutes) |
+| 8 | LastLoginAt | datetime2(0) | yes |  |  | last sign-in (UTC) |
+| 9 | CreatedAt | datetime2(0) | no |  | SYSUTCDATETIME() | added (UTC) |
+| 10 | CreatedBy | nvarchar(80) | yes |  |  | admin who added the user |
+| 11 | UpdatedAt | datetime2(0) | yes |  |  | last change (UTC) |
+| 12 | UpdatedBy | nvarchar(80) | yes |  |  | admin who changed the user |
+| 13 | AllowedTabs | varchar(200) | yes |  |  | v1.6 - client pages: analysis, history, wl_analysis, wl_history, summary; NULL = all |
+
+Constraints:
+
+| Name | Type | Definition |
+|---|---|---|
+| PK_AppUser | Primary key | (AppUserId) |
+| UQ_AppUser_UserName | Unique | (UserName) |
+| CK_AppUser_Role | Check | (RoleName IN ('admin', 'client')) |
+| CK_AppUser_AllowedTabs | Check | (AllowedTabs IS NULL OR (LEN(AllowedTabs) > 0 AND AllowedTabs NOT LIKE '%[^a-z_,]%')) |
+| DF_AppUser_IsActive | Default | IsActive = 1 |
+| DF_AppUser_CreatedAt | Default | CreatedAt = SYSUTCDATETIME() |
+
+### ta.AppUserAudit
+
+sign-ins and user changes: who, what, when. Area: Users and access (v1.5). 7 columns.
+
+| # | Column | Type | Null | Key | Default | Description |
+|---|---|---|---|---|---|---|
+| 1 | AppUserAuditId | bigint | no | PK identity |  | one row per event |
+| 2 | AppUserId | int | yes | FK &rarr; ta.AppUser |  | the user the event is about |
+| 3 | UserName | nvarchar(80) | no |  |  | user name at the time |
+| 4 | Action | varchar(30) | no |  |  | login \| login-failed \| create \| update \| password |
+| 5 | Detail | nvarchar(400) | yes |  |  | e.g. role client -> admin, pages analysis,history |
+| 6 | DoneBy | nvarchar(80) | yes |  |  | who did it (the admin, or the user signing in) |
+| 7 | DoneAt | datetime2(0) | no |  | SYSUTCDATETIME() | when (UTC) |
+
+Constraints:
+
+| Name | Type | Definition |
+|---|---|---|
+| PK_AppUserAudit | Primary key | (AppUserAuditId) |
+| FK_AppUserAudit_User | Foreign key | AppUserId &rarr; ta.AppUser (AppUserId) |
+| DF_AppUserAudit_DoneAt | Default | DoneAt = SYSUTCDATETIME() |
+
+Indexes:
+
+| Name | Unique | Key columns | Included columns | Filter |
+|---|---|---|---|---|
+| IX_AppUserAudit_User | no | AppUserId, DoneAt |  |  |
+
 ## 6. Views
 
 | View | Purpose | Reads from | Used by |
@@ -671,6 +739,7 @@ Indexes:
 | ta.vw_SummaryReport | the saved summary reports list without the file contents (sizes only) | ta.SummaryReport | database tool, reporting |
 | ta.vw_CostResult | cost rows with customer, site, sensor, Network Id, file and run date | ta.CostResult, ta.AnalysisRun, ta.Sensor, ta.Site, ta.SourceFile | ta.vw_CostBySiteMonth, reporting tools |
 | ta.vw_CostBySiteMonth | cost and savings per customer, site, Kind (TS / WL) and month; newest run per sensor, value column and month | ta.vw_CostResult | reporting tools; the app (cost history in every report and in the Summary report) |
+| ta.vw_AppUser | the users with role, active and client pages, without the password hash (v1.6 adds AllowedTabs) | ta.AppUser | database tool, reporting (who uses the app) |
 
 ## 7. Stored procedures
 
@@ -693,6 +762,7 @@ Indexes:
 | ta.ReferenceDocument | history_writer.py | – |
 | ta.SummaryReport | summary_store.py (Summary tab: Save to the history) | summary_store.py (saved reports list, Word / Excel, Similar) |
 | ta.CostResult | cost_results.py (last step of Save to history; Update cost results button; tools\backfill_cost_results.py) | ta.vw_CostBySiteMonth &rarr; cost_results.site_history (reports) |
+| ta.AppUser, ta.AppUserAudit | user_store.py (Security tab: add, change, disable, new password; sign-in: last sign-in + audit) | user_store.py &rarr; security.py (sign-in, role and client pages on every request), routes/security_admin.py |
 
 ## 9. Scripts
 
@@ -702,6 +772,9 @@ Indexes:
 | database\reports\00_full_database_build_steps.md | every step and statement of the build |
 | database\reports\04_summary_reports_v1_3.sql | upgrade 1.2 &rarr; 1.3: ta.SummaryReport + ta.vw_SummaryReport |
 | database\reports\05_cost_results_v1_4.sql | upgrade 1.3 &rarr; 1.4: ta.CostResult + ta.vw_CostResult + ta.vw_CostBySiteMonth |
+| database\reports\06_security_users_v1_5.sql | upgrade 1.4 &rarr; 1.5: ta.AppUser + ta.AppUserAudit + ta.vw_AppUser (users and roles) |
+| database\reports\07_client_pages_v1_6.sql | upgrade 1.5 &rarr; 1.6: ta.AppUser.AllowedTabs (client pages TS / WL / both) + view update |
+| python -m app.services.db_upgrade | runs the missing upgrades (1.3 &rarr; 1.6) in order; also run by 0_release.ps1 and the server deploy |
 | database\tables\02_upgrade_history_v1_1.sql, 03_upgrade_history_v1_2.sql | upgrades 1.0 &rarr; 1.1 &rarr; 1.2 |
 | database\sql\98_reset_history_data.sql | empties all history data, keeps the objects |
 | database\sql\99_drop_history_full.sql, 99_drop_history_objects.sql | removes the objects |
