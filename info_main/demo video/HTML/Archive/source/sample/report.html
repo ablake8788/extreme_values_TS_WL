@@ -1,0 +1,585 @@
+
+<div class="rep-cover"><p class="rep-brand"><strong>Titanium Analytics</strong></p><p class="rep-title">Analytics TS &amp; WL Summary</p><p class="rep-sub">La-Z-Boy, Invesco - La-Z-Boy Jensen Beach, La-Z-Boy Pickerington, Invesco</p><p class="rep-desc"><em>Performance and value review of the time series (TS) and water leak (WL) analytics</em></p><dl class="rep-meta"><dt>Customer</dt><dd>La-Z-Boy, Invesco</dd><dt>Site</dt><dd>La-Z-Boy Jensen Beach, La-Z-Boy Pickerington, Invesco</dd><dt>Network Id</dt><dd>0D67DB89-EC85-4B9B-86D5-25CD90B05CB3, FFEF4075-E09F-48A4-B901-7A6A73CCA62B</dd><dt>Data period</dt><dd>2024-03-14 to 2026-10-08</dd><dt>Prepared</dt><dd>2026-12-15 21:08</dd></dl></div><h3 class="rep-h" id="executive-summary">Executive summary</h3>
+<h4 class="rep-h4">TS and WL analytics need attention in 6 of 7 areas.</h4>
+<div class="exec"><div class="rate"><b>Action needed</b><small>Overall rating</small></div><div class="save"><b>$733,308</b><small>Estimated savings a year</small></div><div class=""><b>$1,186,178</b><small>Estimated cost a year (as is)</small></div><div class=""><b>569,491</b><small>Readings analyzed</small></div><div class=""><b>2</b><small>Sensor series</small></div><div class=""><b>6 of 7</b><small>Areas needing action</small></div></div>
+<h4 class="rep-h4">Where we stand</h4>
+<table class="t rep-t">
+<thead>
+<tr class="header">
+<th><strong>Area</strong></th>
+<th><strong>Rating</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Speed of the analyses</td>
+<td><span class="badge b-warn">Close</span></td>
+</tr>
+<tr class="even">
+<td>Page loading and responsiveness</td>
+<td><span class="badge b-bad">Below</span></td>
+</tr>
+<tr class="odd">
+<td>Data volume and memory</td>
+<td><span class="badge b-bad">Below</span></td>
+</tr>
+<tr class="even">
+<td>Calculation accuracy</td>
+<td><span class="badge b-ok">Meets</span></td>
+</tr>
+<tr class="odd">
+<td>Detection quality</td>
+<td><span class="badge b-warn">Close</span></td>
+</tr>
+<tr class="even">
+<td>Cost and savings model</td>
+<td><span class="badge b-warn">Close</span></td>
+</tr>
+<tr class="odd">
+<td>Security and reliability</td>
+<td><span class="badge b-warn">Close</span></td>
+</tr>
+</tbody>
+</table>
+<h4 class="rep-h4">Estimated cost and savings a year</h4>
+<p><img alt="Estimated cost and savings a year by analysis" class="rep-img" src="./sample/chart.png"/></p>
+<h4 class="rep-h4">Top actions</h4>
+<ol type="1">
+<li><p><strong>Shrink what is sent to the browser and cap very large analyses.</strong> The largest response is about 366 MB uncompressed. Turn on gzip (about 6x smaller), send only the fields the page shows, and keep one analysis under about 400,000 readings.</p></li>
+<li><p><strong>Split WL Analysis (this session).</strong> 545,225 readings is over the safe limit of 400,000 for one analysis; the server can run out of memory.</p></li>
+<li><p><strong>Reduce false flags.</strong> TS Analysis (this session): 60% of the extreme flags fall in the hours the building schedule switches (08:00, 09:00, 18:00, 19:00). The Same-time method compares each reading with the same time on other days and avoids most of them.</p></li>
+</ol>
+<h4 class="rep-h4">Key risks</h4>
+<ul>
+<li><p>Page loading and responsiveness: Cumulative Layout Shift (CLS) 1.214; Slowest click response (INP) 128 ms; Longest freeze on this page 969 ms</p></li>
+<li><p>Data volume and memory: 569,491 readings from 2 sensor series; largest response 365.8 MB</p></li>
+</ul>
+<h3 class="rep-h" id="scorecard-against-industry-references">1. Scorecard against industry references</h3>
+<p>This TS and WL summary covers 569,491 readings from 2 sensor series for La-Z-Boy, Invesco, La-Z-Boy Jensen Beach, La-Z-Boy Pickerington, Invesco (2024-03-14 to 2026-10-08). It falls short of the industry references on page loading and responsiveness, data volume and memory, is close on speed of the analyses, detection quality, cost and savings model, security and reliability. The analyses run in at most 8.8 s per step, and 30 of 30 independent recalculation checks match.</p>
+<table class="t rep-t">
+<thead>
+<tr class="header">
+<th><strong>Area</strong></th>
+<th><strong>Industry reference</strong></th>
+<th><strong>This report (measured)</strong></th>
+<th><strong>Rating</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Speed of the analyses</td>
+<td>Nielsen: under 1 s keeps flow, 10 s holds attention</td>
+<td>TS Analysis (this session): analysis 0.59 s, load 0.53 s, costs 0.53 s; WL Analysis (this session): analysis 8.85 s, load 3.57 s, costs 3.26 s</td>
+<td><span class="badge b-warn">Close</span></td>
+</tr>
+<tr class="even">
+<td>Page loading and responsiveness</td>
+<td>Core Web Vitals: LCP &lt;= 2.5 s, INP &lt;= 200 ms, CLS &lt;= 0.1</td>
+<td>Cumulative Layout Shift (CLS) 1.214; Slowest click response (INP) 128 ms; Longest freeze on this page 969 ms</td>
+<td><span class="badge b-bad">Below</span></td>
+</tr>
+<tr class="odd">
+<td>Data volume and memory</td>
+<td>Should degrade gracefully, not crash</td>
+<td>569,491 readings from 2 sensor series; largest response 365.8 MB</td>
+<td><span class="badge b-bad">Below</span></td>
+</tr>
+<tr class="even">
+<td>Calculation accuracy</td>
+<td>Results reproducible by an independent check</td>
+<td>30 of 30 recalculation checks match on 2 series</td>
+<td><span class="badge b-ok">Meets</span></td>
+</tr>
+<tr class="odd">
+<td>Detection quality</td>
+<td>EEMUA 191 / ISA-18.2 alarm load; NAB (few false positives)</td>
+<td>TS Analysis (this session): 2.2% flagged; WL Analysis (this session): 1.0% flagged</td>
+<td><span class="badge b-warn">Close</span></td>
+</tr>
+<tr class="even">
+<td>Cost and savings model</td>
+<td>EPA WaterSense, Insurance Information Institute, DOE O&amp;M guide</td>
+<td>Estimated savings $733,308 a year; $250 per incident vs about $15,400 average water damage claim</td>
+<td><span class="badge b-warn">Close</span></td>
+</tr>
+<tr class="odd">
+<td>Security and reliability</td>
+<td>OWASP ASVS 5.0 Level 1; ISO/IEC 25010</td>
+<td>3 controls in place, 1 gap (local mode)</td>
+<td><span class="badge b-warn">Close</span></td>
+</tr>
+</tbody>
+</table>
+<h3 class="rep-h" id="what-was-tested-and-how">2. What was tested and how</h3>
+<ul>
+<li><p>Sources: TS Analysis (this session) - 2_sensors_La-Z-Boy_last_4_months_converted.xlsx, AHU 1 (channel 0) [Fahrenheit]; WL Analysis (this session) - Invesco_Spera water leaks_raw.xlsx, Leak minutes.</p></li>
+<li><p>Customer: La-Z-Boy, Invesco; site: La-Z-Boy Jensen Beach, La-Z-Boy Pickerington, Invesco; Network Id: 0D67DB89-EC85-4B9B-86D5-25CD90B05CB3, FFEF4075-E09F-48A4-B901-7A6A73CCA62B.</p></li>
+<li><p>Report period: 2024-03-14 to 2026-10-08.</p></li>
+<li><p>Speed: each source was loaded and analyzed again on this server with its own parameters, timed step by step (load, analysis, independent recalculation, cost and savings).</p></li>
+<li><p>Accuracy: an independent recalculation (services/due_diligence.py) was compared with the engine's results on 2 series.</p></li>
+<li><p>Detection: share of readings flagged, flags at the hours the schedule changes, flag episodes per sensor per day, and the alarm load they would give one reviewer.</p></li>
+<li><p>Page loading: Core Web Vitals measured in the browser that asked for this summary.</p></li>
+<li><p>Security and reliability: live checks of this app's settings and response headers.</p></li>
+</ul>
+<h3 class="rep-h" id="speed-of-ts-and-wl">3. Speed of TS and WL</h3>
+<p>The slowest step took 8.85 s, within the 10-second attention limit. The reference is Nielsen's three limits: 0.1 s feels instant, 1 s keeps the user's flow, 10 s is the most a user will wait while staying on the task. Apdex with T = 2 s for an analytics tool rates a request frustrated above 8 s.</p>
+<table class="t rep-t" style="width:100%;">
+<thead>
+<tr class="header">
+<th><strong>Case</strong></th>
+<th><strong>Readings</strong></th>
+<th><strong>Sensors</strong></th>
+<th><strong>Load</strong></th>
+<th><strong>Analysis</strong></th>
+<th><strong>Recalculation check</strong></th>
+<th><strong>Cost &amp; savings</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TS Analysis (this session)</td>
+<td>24,266</td>
+<td>1</td>
+<td>0.53 s</td>
+<td>0.59 s</td>
+<td>1.93 s</td>
+<td>0.53 s</td>
+</tr>
+<tr class="even">
+<td>WL Analysis (this session)</td>
+<td>545,225</td>
+<td>1</td>
+<td>3.57 s</td>
+<td>8.85 s</td>
+<td>27.73 s</td>
+<td>3.26 s</td>
+</tr>
+</tbody>
+</table>
+<h3 class="rep-h" id="page-loading-and-responsiveness">4. Page loading and responsiveness</h3>
+<p>Measured in the browser that asked for this summary. Google rates a page good when, at the 75th percentile of visits, LCP is at most 2.5 s, INP at most 200 ms and CLS at most 0.1.</p>
+<table class="t rep-t">
+<thead>
+<tr class="header">
+<th><strong>Measure</strong></th>
+<th><strong>Good threshold</strong></th>
+<th><strong>Measured</strong></th>
+<th><strong>Rating</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Cumulative Layout Shift (CLS)</td>
+<td>&lt;= 0.1</td>
+<td>1.214</td>
+<td><span class="badge b-bad">Below</span></td>
+</tr>
+<tr class="even">
+<td>Slowest click response (INP)</td>
+<td>&lt;= 200 ms</td>
+<td>128 ms</td>
+<td><span class="badge b-ok">Meets</span></td>
+</tr>
+<tr class="odd">
+<td>Longest freeze on this page</td>
+<td>&lt;= 200 ms (INP)</td>
+<td>969 ms</td>
+<td><span class="badge b-bad">Below</span></td>
+</tr>
+<tr class="even">
+<td>Page weight and requests</td>
+<td>(no fixed threshold)</td>
+<td>12,153 KB, 43 requests</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<h3 class="rep-h" id="scale-memory-and-data-volume">5. Scale, memory and data volume</h3>
+<p>These sources hold 569,491 readings; the largest analysis response is about 365.8 MB before compression. Server memory grows by about 10 KB per reading while analyzing, so one analysis should stay under about 400,000 readings on an 8 GB server.</p>
+<table class="t rep-t" style="width:100%;">
+<thead>
+<tr class="header">
+<th><strong>Case</strong></th>
+<th><strong>Readings</strong></th>
+<th><strong>Sensors</strong></th>
+<th><strong>Response to browser</strong></th>
+<th><strong>Download at 50 Mbit/s</strong></th>
+<th><strong>Memory needed (est.)</strong></th>
+<th><strong>Result</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TS Analysis (this session)</td>
+<td>24,266</td>
+<td>1</td>
+<td>21.5 MB</td>
+<td>3.4 s</td>
+<td>0.7 GB</td>
+<td>OK</td>
+</tr>
+<tr class="even">
+<td>WL Analysis (this session)</td>
+<td>545,225</td>
+<td>1</td>
+<td>365.8 MB</td>
+<td>58.5 s</td>
+<td>5.7 GB</td>
+<td>Over the safe limit</td>
+</tr>
+</tbody>
+</table>
+<h3 class="rep-h" id="accuracy-and-detection-quality">6. Accuracy and detection quality</h3>
+<p>30 of 30 independent recalculation checks match the engine's results on 2 series.</p>
+<table class="t rep-t">
+<thead>
+<tr class="header">
+<th><strong>Case</strong></th>
+<th><strong>Method</strong></th>
+<th><strong>Readings flagged extreme</strong></th>
+<th><strong>Abnormal change</strong></th>
+<th><strong>Flags at schedule-change hours</strong></th>
+<th><strong>Flag episodes per sensor per day</strong></th>
+<th><strong>Flag episodes per hour (all sensors)</strong></th>
+<th><strong>Rating</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TS Analysis (this session)</td>
+<td>bollinger</td>
+<td>2.2%</td>
+<td>1.2%</td>
+<td>59.8%</td>
+<td>2.44</td>
+<td>0.1</td>
+<td><span class="badge b-warn">Close</span></td>
+</tr>
+<tr class="even">
+<td>WL Analysis (this session)</td>
+<td>bollinger</td>
+<td>1.0%</td>
+<td>1.2%</td>
+<td>-</td>
+<td>5.86</td>
+<td>0.2</td>
+<td><span class="badge b-ok">Meets</span></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><p>TS Analysis (this session): 60% of the extreme flags fall in the hours the building schedule switches (08:00, 09:00, 18:00, 19:00). The Same-time method compares each reading with the same time on other days and avoids most of them.</p></li>
+</ul>
+<h3 class="rep-h" id="cost-and-savings-figures">7. Cost and savings figures</h3>
+<p>Estimated cost and savings with the [costs] rates: savings of about $733,308 a year if the causes are fixed. All defaults are in config.ini [costs] and can be changed on the cost panels.</p>
+<table class="t rep-t" style="width:100%;">
+<thead>
+<tr class="header">
+<th><strong>Case</strong></th>
+<th><strong>Kind</strong></th>
+<th><strong>Period</strong></th>
+<th><strong>What was counted</strong></th>
+<th><strong>Cost in period</strong></th>
+<th><strong>Cost per year</strong></th>
+<th><strong>Savings per year</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TS Analysis (this session)</td>
+<td>TS</td>
+<td>2026-05-25 to 2026-10-08</td>
+<td>343 abnormal hours, 859 kWh</td>
+<td>$129</td>
+<td>$343</td>
+<td>$240</td>
+</tr>
+<tr class="even">
+<td>WL Analysis (this session)</td>
+<td>WL</td>
+<td>2024-03-14 to 2025-09-29</td>
+<td>5,854 incidents, 49,614,512 leak minutes</td>
+<td>$1,835,609</td>
+<td>$1,185,836</td>
+<td>$733,068</td>
+</tr>
+</tbody>
+</table>
+<table class="t rep-t">
+<thead>
+<tr class="header">
+<th><strong>Default</strong></th>
+<th><strong>Value</strong></th>
+<th><strong>Published reference</strong></th>
+<th><strong>Assessment</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Cost per leak incident</td>
+<td>$250</td>
+<td>Average water damage and freezing claim about $15,400 (2019-2023, Insurance Information Institute)</td>
+<td>Covers a response visit, not damage. Low for a leak that is not caught early</td>
+</tr>
+<tr class="even">
+<td>Water lost while wet</td>
+<td>0.5 gal/min</td>
+<td>An average home's leaks waste nearly 10,000 gal a year (EPA WaterSense)</td>
+<td>Reasonable for a running fixture; long wet spells can inflate it</td>
+</tr>
+<tr class="odd">
+<td>Savings share, WL</td>
+<td>80% avoided</td>
+<td>No published figure for early leak response</td>
+<td>An assumption; state it in reports</td>
+</tr>
+<tr class="even">
+<td>Savings share, TS</td>
+<td>70% of wasted energy avoided</td>
+<td>Predictive maintenance saves 8-12% of maintenance cost over a preventive program (DOE O&amp;M Best Practices)</td>
+<td>Measures energy, not maintenance cost. The two can be compared, not added</td>
+</tr>
+</tbody>
+</table>
+<p><strong>How the yearly cost is calculated - TS Analysis (this session)</strong></p>
+<ul>
+<li><p>Period: 2026-05-25 to 2026-10-08, 137 days. Yearly figures = figures for the period x 365 / 137 = x 2.660.</p></li>
+<li><p>Abnormal time: 343 of 3,269 hours analyzed were Extreme, Persistent or Confirmed shift.</p></li>
+<li><p>Wasted energy: 343 h x 10 kW x 25% wasted = 859 kWh.</p></li>
+<li><p>Cost: 859 kWh x $0.15 per kWh = $129 in the period; a year: $129 x 2.660 = $343.</p></li>
+<li><p>Savings: 70% of the yearly cost avoided by fixing the causes = $240 a year.</p></li>
+</ul>
+<p><strong>How the yearly cost is calculated - WL Analysis (this session)</strong></p>
+<ul>
+<li><p>Period: 2024-03-14 to 2025-09-29, 565 days. Yearly figures = figures for the period x 365 / 565 = x 0.646.</p></li>
+<li><p>Alerts: 5,854 (each sensor in each alert) x $250 per alert = $1,463,500.</p></li>
+<li><p>Water: 49,614,512 leak minutes x 0.5 gal/min = 24,807,256 gal x $15.00 per 1,000 gal = $372,109.</p></li>
+<li><p>Cost: $1,463,500 + $372,109 = $1,835,609 in the period; a year: $1,835,609 x 0.646 = $1,185,836.</p></li>
+<li><p>Savings: the 404 repeat leakers (3 alerts or more) cost $916,335 a year; 80% of it avoided by repairing them = $733,068 a year.</p></li>
+</ul>
+<p><strong>How the yearly cost changes with different counting rules - WL Analysis (this session)</strong></p>
+<table class="t rep-t">
+<thead>
+<tr class="header">
+<th><strong>Counting rule</strong></th>
+<th><strong>Alerts charged</strong></th>
+<th><strong>Alert cost</strong></th>
+<th><strong>Water cost</strong></th>
+<th><strong>Cost a year</strong></th>
+<th><strong>Change from now</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Now: each sensor in each alert, $250 per alert, water for the whole wet time</td>
+<td>5,854</td>
+<td>$1,463,500</td>
+<td>$372,109</td>
+<td>$1,185,836</td>
+<td>-</td>
+</tr>
+<tr class="even">
+<td>Charged once per alert (an alert that lists several sensors costs one alert) (estimate)</td>
+<td>5,048</td>
+<td>$1,262,000</td>
+<td>$372,109</td>
+<td>$1,055,663</td>
+<td>-$130,173 (-11%)</td>
+</tr>
+<tr class="odd">
+<td>Once per alert, only alerts of 15 minutes or more (estimate)</td>
+<td>4,374</td>
+<td>$1,093,478</td>
+<td>$372,109</td>
+<td>$946,795</td>
+<td>-$239,040 (-20%)</td>
+</tr>
+<tr class="even">
+<td>Once per alert, only alerts of 1 hour or more (estimate)</td>
+<td>3,342</td>
+<td>$835,459</td>
+<td>$372,109</td>
+<td>$780,110</td>
+<td>-$405,726 (-34%)</td>
+</tr>
+<tr class="odd">
+<td>Water counted for at most 24 hours per alert</td>
+<td>5,854</td>
+<td>$1,463,500</td>
+<td>$16,971</td>
+<td>$956,411</td>
+<td>-$229,425 (-19%)</td>
+</tr>
+<tr class="even">
+<td>$50 per alert instead of $250</td>
+<td>5,854</td>
+<td>$292,700</td>
+<td>$372,109</td>
+<td>$429,478</td>
+<td>-$756,358 (-64%)</td>
+</tr>
+<tr class="odd">
+<td>All together: once per alert, 15 minutes or more, water 24 hours, $50 per alert (estimate)</td>
+<td>4,374</td>
+<td>$218,696</td>
+<td>$16,971</td>
+<td>$152,245</td>
+<td>-$1,033,591 (-87%)</td>
+</tr>
+</tbody>
+</table>
+<p><em>Estimated from the readings (one per sensor and time step): only the longest alert of a step is known, so the minimum-length rows can be a little high. The rows change how alerts are counted, not the rates; savings stay 80% of the yearly cost of the repeat leakers.</em></p>
+<h4 class="rep-h4">Cost history for Invesco (WL, saved runs)</h4>
+<table class="t rep-t">
+<thead>
+<tr class="header">
+<th><strong>Month</strong></th>
+<th><strong>Sensors</strong></th>
+<th><strong>Leak incidents / gallons</strong></th>
+<th><strong>Cost</strong></th>
+<th><strong>Savings</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2024-10</td>
+<td>1</td>
+<td>0 / 0 gal</td>
+<td>$0</td>
+<td>$0</td>
+</tr>
+<tr class="even">
+<td>2024-11</td>
+<td>1</td>
+<td>0 / 0 gal</td>
+<td>$0</td>
+<td>$0</td>
+</tr>
+<tr class="odd">
+<td>2024-12</td>
+<td>1</td>
+<td>1 / 3 gal</td>
+<td>$250</td>
+<td>$0</td>
+</tr>
+<tr class="even">
+<td>2025-01</td>
+<td>1</td>
+<td>0 / 0 gal</td>
+<td>$0</td>
+<td>$0</td>
+</tr>
+<tr class="odd">
+<td>2025-02</td>
+<td>1</td>
+<td>0 / 0 gal</td>
+<td>$0</td>
+<td>$0</td>
+</tr>
+<tr class="even">
+<td>2025-03</td>
+<td>1</td>
+<td>0 / 0 gal</td>
+<td>$0</td>
+<td>$0</td>
+</tr>
+<tr class="odd">
+<td>2025-04</td>
+<td>1</td>
+<td>0 / 0 gal</td>
+<td>$0</td>
+<td>$0</td>
+</tr>
+<tr class="even">
+<td>2025-05</td>
+<td>1</td>
+<td>0 / 0 gal</td>
+<td>$0</td>
+<td>$0</td>
+</tr>
+<tr class="odd">
+<td>2025-06</td>
+<td>1</td>
+<td>0 / 0 gal</td>
+<td>$0</td>
+<td>$0</td>
+</tr>
+<tr class="even">
+<td>2025-07</td>
+<td>1</td>
+<td>0 / 0 gal</td>
+<td>$0</td>
+<td>$0</td>
+</tr>
+<tr class="odd">
+<td>2025-08</td>
+<td>1</td>
+<td>0 / 0 gal</td>
+<td>$0</td>
+<td>$0</td>
+</tr>
+<tr class="even">
+<td>2025-09</td>
+<td>1</td>
+<td>0 / 0 gal</td>
+<td>$0</td>
+<td>$0</td>
+</tr>
+</tbody>
+</table>
+<h3 class="rep-h" id="reliability-security-and-maintainability">8. Reliability, security and maintainability</h3>
+<p>3 protections are in place and 1 gap is open (local mode). The references are OWASP ASVS 5.0 Level 1 and the nine product-quality characteristics of ISO/IEC 25010:2023.</p>
+<h4 class="rep-h4">In place</h4>
+<ul>
+<li><p>Desktop (local) mode: the app listens on this PC only; the server checks apply once deployed.</p></li>
+<li><p>History database switched on: runs and summaries can be saved and compared.</p></li>
+<li><p>Uploaded files are deleted after 24 hours.</p></li>
+</ul>
+<h4 class="rep-h4">Gaps</h4>
+<table class="t rep-t">
+<thead>
+<tr class="header">
+<th><strong>Gap</strong></th>
+<th><strong>Standard</strong></th>
+<th><strong>Risk</strong></th>
+<th><strong>Fix</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Upload size limit not enforced</td>
+<td>ISO 25010 reliability (fault tolerance)</td>
+<td>One very large upload can use all of the server's memory</td>
+<td>Set MAX_CONTENT_LENGTH from max_upload_mb</td>
+</tr>
+</tbody>
+</table>
+<h3 class="rep-h" id="recommendations">9. Recommendations</h3>
+<ol start="4" type="1">
+<li><p><strong>Shrink what is sent to the browser and cap very large analyses.</strong> The largest response is about 366 MB uncompressed. Turn on gzip (about 6x smaller), send only the fields the page shows, and keep one analysis under about 400,000 readings.</p></li>
+<li><p><strong>Split WL Analysis (this session).</strong> 545,225 readings is over the safe limit of 400,000 for one analysis; the server can run out of memory.</p></li>
+<li><p><strong>Reduce false flags.</strong> TS Analysis (this session): 60% of the extreme flags fall in the hours the building schedule switches (08:00, 09:00, 18:00, 19:00). The Same-time method compares each reading with the same time on other days and avoids most of them.</p></li>
+<li><p><strong>Add a damage-avoided scenario.</strong> Show, as a clearly marked scenario, the value of a leak caught early against the about $15,400 average water damage claim.</p></li>
+<li><p><strong>Set MAX_CONTENT_LENGTH from max_upload_mb.</strong> Upload size limit not enforced (ISO 25010 reliability (fault tolerance)): One very large upload can use all of the server's memory.</p></li>
+</ol>
+<h3 class="rep-h" id="limits-of-this-review-and-sources">10. Limits of this review and sources</h3>
+<ul>
+<li><p>Times are measured on the server that made this summary, for one user; network time to the browser is estimated from the response size.</p></li>
+<li><p>Page loading is measured in the browser that asked for the summary, on this visit only.</p></li>
+<li><p>Detection quality is judged from the flags themselves (how many, when, how often); there were no labeled real failures to score against.</p></li>
+<li><p>Security and reliability are checked from this app's own settings, not by a penetration test. ASVS and ISO 25010 are used as checklists, not as a formal audit.</p></li>
+<li><p>Cost figures use the [costs] rates in config.ini; they are estimates, not invoices.</p></li>
+</ul>
+<h4 class="rep-h4">Sources</h4>
+<ul>
+<li><p>How the Core Web Vitals thresholds were defined, web.dev: https://web.dev/articles/defining-core-web-vitals-thresholds</p></li>
+<li><p>Website response times, Nielsen Norman Group: https://www.nngroup.com/articles/website-response-times/</p></li>
+<li><p>Apdex: measure user satisfaction, New Relic: https://docs.newrelic.com/docs/apm/new-relic-apm/apdex/apdex-measure-user-satisfaction/</p></li>
+<li><p>OWASP ASVS 5.0, OWASP: https://github.com/OWASP/ASVS</p></li>
+<li><p>ISO/IEC 25010:2023 product quality model, ISO: https://www.iso.org/standard/78176.html</p></li>
+<li><p>Evaluating real-time anomaly detection algorithms: the Numenta Anomaly Benchmark, Lavin &amp; Ahmad: https://arxiv.org/pdf/1510.03336</p></li>
+<li><p>Alarm management by the numbers, Chemical Engineering (EEMUA 191, ISA-18.2, IEC 62682): https://www.chemengonline.com/?p=115704</p></li>
+<li><p>Fix a Leak Week 2023, EPA WaterSense: https://www.epa.gov/node/281409</p></li>
+<li><p>Water damage statistics, This Old House (Insurance Information Institute data): https://www.thisoldhouse.com/foundations/water-damage-statistics</p></li>
+<li><p>Benefits of predictive maintenance, ASHE (DOE O&amp;M Best Practices 3.0): https://www.ashe.org/pdm?page=10</p></li>
+</ul>
