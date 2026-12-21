@@ -211,3 +211,14 @@ def test_client_password_must_differ(monkeypatch):
     monkeypatch.setenv("APP_CLIENT_PASSWORD", "s3cret-pass")
     with pytest.raises(ServerConfigError):
         server_client(monkeypatch)
+
+
+@pytest.mark.parametrize("name, shown", [(None, "Artak"), ("Alex", "Alex"), ("  ", "Artak")])
+def test_admin_name_setting(monkeypatch, name, shown):
+    """[server] admin_name (APP_ADMIN_NAME) is the name for the config admin password; default Artak."""
+    if name is not None:
+        monkeypatch.setenv("APP_ADMIN_NAME", name)
+    c = server_client(monkeypatch)
+    login(c, "s3cret-pass")
+    with c.session_transaction() as s:
+        assert s["tal_user"] == shown

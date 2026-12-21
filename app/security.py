@@ -383,13 +383,21 @@ def _sign_in(user_name: str, given: str):
             current_app.logger.warning("User database sign-in not available: %s", str(exc)[:200])
     who = _role_for(given)
     if who:
-        return who, (DEFAULT_USER if who == ADMIN else "Client"), None, None, [], False
+        return who, (admin_name() if who == ADMIN else "Client"), None, None, [], False
     return None
 
 
 # The user name is checked for the users in the database (Security tab). With the
 # admin password from config.local.ini, whatever is typed there, the signed-in user is DEFAULT_USER.
-DEFAULT_USER = "Artak"
+DEFAULT_USER = "Artak"          # used when [server] admin_name is not set
+
+
+def admin_name() -> str:
+    """The name shown for the admin password from config.local.ini ([server] admin_name, default Artak)."""
+    try:
+        return getattr(_settings(), "admin_name", "") or DEFAULT_USER
+    except Exception:                                   # noqa: BLE001
+        return DEFAULT_USER
 
 
 def _render_login(nxt: str, error: str = "", status: int = 200, detail: str = "", user: str = "") -> Response:
