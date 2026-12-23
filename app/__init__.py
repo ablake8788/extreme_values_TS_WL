@@ -94,6 +94,8 @@ def create_app(config_class=Config):
     app.register_blueprint(security_admin_bp)
     from .routes.account import account_bp  # My account: the user menu (own name, email, password)
     app.register_blueprint(account_bp)
+    from .modules import register_modules  # add-on modules ([modules] in config.ini): FDD, M&V, alerts, water risk
+    register_modules(app)
     from .services.activity_log import init_activity  # who did what: ta.ActivityLog + logs/activity_*.log
     init_activity(app)                                   # before the sign-in check, so refused requests are logged too
     from .security import init_security  # web login (server mode only)

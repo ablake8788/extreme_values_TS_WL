@@ -100,7 +100,7 @@ def test_shared_config_sign_in_has_no_account(db):
     c = create_app().test_client()
     login(c, "anyone", "s3cret-pass")
     d = c.get("/api/account").get_json()
-    assert d["account"] is False and d["user"] == "Artak" and "config.local.ini" in d["note"]
+    assert d["account"] is False and d["user"] == "Alex" and "config.local.ini" in d["note"]
     assert c.post("/api/account/password", json={"current": "s3cret-pass", "new": "x" * 12}).status_code == 400
 
 

@@ -14,7 +14,7 @@ Settings are read in this order; later sources win:
   client password    [server] client_password = ...     APP_CLIENT_PASSWORD
   client pw hash     [server] client_password_hash=...  APP_CLIENT_PASSWORD_HASH
   secret key         [server] secret_key = ...          APP_SECRET_KEY
-  admin name         [server] admin_name = Alex         APP_ADMIN_NAME   (shown for the admin password; default Artak)
+  admin name         [server] admin_name = Sam          APP_ADMIN_NAME   (shown for the admin password; default Alex)
   domain             [server] domain = ...              APP_DOMAIN
   secure cookies     [server] secure_cookies = true     APP_SECURE_COOKIES
   upload max age     [server] upload_max_age_hours=24   APP_UPLOAD_MAX_AGE_HOURS
@@ -89,7 +89,7 @@ class ServerSettings:
     password_hash: str = ""
     client_password: str = ""
     client_password_hash: str = ""
-    admin_name: str = "Artak"
+    admin_name: str = "Alex"
     secret_key: str = ""
     domain: str = ""
     secure_cookies: bool = False
@@ -155,7 +155,7 @@ def load_settings() -> ServerSettings:
         password_hash=get("APP_PASSWORD_HASH", "server", "password_hash", ""),
         client_password=get("APP_CLIENT_PASSWORD", "server", "client_password", ""),
         client_password_hash=get("APP_CLIENT_PASSWORD_HASH", "server", "client_password_hash", ""),
-        admin_name=(str(get("APP_ADMIN_NAME", "server", "admin_name", "") or "").strip()[:80] or "Artak"),
+        admin_name=(str(get("APP_ADMIN_NAME", "server", "admin_name", "") or "").strip()[:80] or "Alex"),
         secret_key=get("APP_SECRET_KEY", "server", "secret_key", ""),
         domain=domain,
         # Secure cookies need HTTPS: on by default once a domain is set,

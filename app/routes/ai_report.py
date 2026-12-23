@@ -36,7 +36,7 @@ from app.services.results_facts import FactsError, compute_facts, prepare
 
 ai_report_bp = Blueprint("ai_report", __name__, url_prefix="/api/ai-report")
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-MIMES = {".docx": DOCX_MIME, ".xlsx": XLSX_MIME}
+MIMES = {".docx": DOCX_MIME, ".xlsx": XLSX_MIME, ".csv": "text/csv"}   # .csv: work orders (app/modules/alerts)
 KEEP_HOURS = 24  # generated reports are kept this long for Open / Save as
 _TOKEN = re.compile(r"^[0-9a-f]{16}$")
 NAME_BASE_MAX = 24   # characters of the location in a report file name

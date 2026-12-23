@@ -128,7 +128,7 @@ def test_tampered_form_token_rejected(monkeypatch):
 def test_login_page_has_an_empty_user_name_field(monkeypatch):
     c = server_client(monkeypatch)
     page = c.get("/login").data.decode()
-    assert 'name="username"' in page and 'value=""' in page and "Artak" not in page
+    assert 'name="username"' in page and 'value=""' in page and "Alex" not in page
     assert page.index('name="username"') < page.index('name="password"')
 
 
@@ -140,7 +140,7 @@ def test_config_admin_password_signs_in_as_artak_with_any_user_name(monkeypatch)
     r = c.post("/login", data={"username": "someone else", "password": "s3cret-pass", "csrf": token, "next": "/"})
     assert r.status_code == 302
     with c.session_transaction() as s:
-        assert s["tal_auth"] is True and s["tal_user"] == "Artak"
+        assert s["tal_auth"] is True and s["tal_user"] == "Alex"
 
 
 def test_wrong_password_keeps_the_typed_user_name(monkeypatch):
@@ -213,9 +213,9 @@ def test_client_password_must_differ(monkeypatch):
         server_client(monkeypatch)
 
 
-@pytest.mark.parametrize("name, shown", [(None, "Artak"), ("Alex", "Alex"), ("  ", "Artak")])
+@pytest.mark.parametrize("name, shown", [(None, "Alex"), ("Sam", "Sam"), ("  ", "Alex")])
 def test_admin_name_setting(monkeypatch, name, shown):
-    """[server] admin_name (APP_ADMIN_NAME) is the name for the config admin password; default Artak."""
+    """[server] admin_name (APP_ADMIN_NAME) is the name for the config admin password; default Alex."""
     if name is not None:
         monkeypatch.setenv("APP_ADMIN_NAME", name)
     c = server_client(monkeypatch)

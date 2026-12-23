@@ -46,7 +46,7 @@ def test_sign_in_and_failed_sign_in(monkeypatch, got):
     login(c, "anyone", "s3cret-pass")
     acts = [(e["Action"], e["UserName"], e["StatusCode"]) for e in got]
     assert ("Sign in failed", "Maria", 401) in acts
-    assert any(a == "Sign in" and u == "Artak" for a, u, _ in acts)
+    assert any(a == "Sign in" and u == "Alex" for a, u, _ in acts)
     assert all(e["IpAddress"] for e in got)
 
 
@@ -59,7 +59,7 @@ def test_actions_carry_user_site_file_and_run(monkeypatch, got):
     c.post("/api/history/runs/42/report", json={"location": "Jensen Beach"})
     c.get("/api/history/status")                                   # a status read: not logged
     by = {e["Action"]: e for e in got}
-    assert by["Upload file"]["FileName"] == "Jensen_Beach.csv" and by["Upload file"]["UserName"] == "Artak"
+    assert by["Upload file"]["FileName"] == "Jensen_Beach.csv" and by["Upload file"]["UserName"] == "Alex"
     assert by["Run analysis"]["SiteName"] == "Jensen Beach" and "value_column AHU 1" in by["Run analysis"]["Detail"]
     assert by["Open history run report"]["AnalysisRunId"] == 42
     assert not any("status" in (e["Path"] or "") for e in got)
@@ -88,7 +88,7 @@ def test_sign_out_keeps_who_it_was(monkeypatch, got):
     login(c, "x", "s3cret-pass")
     c.post("/logout")
     e = [x for x in got if x["Action"] == "Sign out"][0]
-    assert e["UserName"] == "Artak"
+    assert e["UserName"] == "Alex"
 
 
 def test_file_line_is_written(monkeypatch, tmp_path):
@@ -119,4 +119,4 @@ def test_reset_needs_admin_and_confirmation_and_is_logged(monkeypatch, got):
     r = c.post("/api/security/activity/reset", json={"confirm": True})
     assert r.status_code == 200 and r.get_json()["removed"] == 5
     e = [x for x in got if x["Action"] == "Reset activity log"][-1]
-    assert e["UserName"] == "Artak" and "5 entries removed" in e["Detail"]
+    assert e["UserName"] == "Alex" and "5 entries removed" in e["Detail"]

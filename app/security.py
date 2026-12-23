@@ -389,11 +389,11 @@ def _sign_in(user_name: str, given: str):
 
 # The user name is checked for the users in the database (Security tab). With the
 # admin password from config.local.ini, whatever is typed there, the signed-in user is DEFAULT_USER.
-DEFAULT_USER = "Artak"          # used when [server] admin_name is not set
+DEFAULT_USER = "Alex"          # used when [server] admin_name is not set
 
 
 def admin_name() -> str:
-    """The name shown for the admin password from config.local.ini ([server] admin_name, default Artak)."""
+    """The name shown for the admin password from config.local.ini ([server] admin_name, default Alex)."""
     try:
         return getattr(_settings(), "admin_name", "") or DEFAULT_USER
     except Exception:                                   # noqa: BLE001

@@ -5,7 +5,7 @@ account.py - "My account" for the signed-in user (admins and clients): the user 
   POST /api/account            change your own name and email: {"display_name", "email"}
   POST /api/account/password   change your own password: {"current", "new"}
 
-Database users only (ta.AppUser). The shared passwords in config.local.ini (admin "Artak" and the shared
+Database users only (ta.AppUser). The shared passwords in config.local.ini (admin "Alex" and the shared
 client sign-in) have no account to change here: they are changed in config.local.ini on the server.
 Wrong current passwords count towards the same lockout as the sign-in page.
 """
