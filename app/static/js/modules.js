@@ -79,6 +79,11 @@
       #modulesPanel .md-files .kd-docx { background:#2a78d6; } #modulesPanel .md-files .kd-xlsx, #modulesPanel .md-files .kd-csv { background:#1d7a46; }
       #modulesPanel button.sec:hover { background:#e8f0fe; }
       #modulesPanel .md-chart { position:relative; height:260px; margin:6px 0 10px; }
+      #modulesPanel .md-explain { margin:12px 0 4px; padding:8px 12px; background:#f6fbf7; border:1px solid #bfe0cb; border-radius:6px; }
+      #modulesPanel .md-explain .row { display:flex; align-items:center; gap:10px; justify-content:space-between; }
+      #modulesPanel .md-explain .md-head { font-weight:700; font-size:14.5px; margin:8px 0 4px; }
+      #modulesPanel .md-explain ul { margin:2px 0 6px 18px; padding:0; } #modulesPanel .md-explain li { margin:2px 0; font-size:13.5px; }
+      #modulesPanel .md-explain p { margin:4px 0; font-size:13.5px; }
     `;
     document.head.appendChild(st);
   }
@@ -171,6 +176,33 @@
     });
   }
 
+  // "What this means": the result in plain words (POST <module>/explain - OpenAI with the AI report's key, or built-in)
+  function explainBox(root, url, extra) {
+    root._explain = null;
+    const box = document.createElement('div');
+    box.className = 'md-explain';
+    box.innerHTML = `<div class="row"><b>What this means</b>
+        <button type="button" class="sec" data-md=explain>Explain in plain words</button></div><div data-md=etext></div>`;
+    box.querySelector('[data-md=explain]').onclick = async (ev) => {
+      ev.target.disabled = true;
+      const out = box.querySelector('[data-md=etext]');
+      out.innerHTML = '<p class="md-note">Writing the explanation...</p>';
+      try {
+        const d = await post(url, body(extra ? extra() : {}));
+        const e = d.explain;
+        root._explain = e;
+        const ul = (t, xs) => (xs && xs.length ? `<p><b>${t}</b></p><ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+        out.innerHTML = `<p class="md-head">${esc(e.headline)}</p>${ul('What it means', e.what_it_means)}
+          ${ul('Measured and estimated', e.measured_vs_estimated)}
+          ${e.reliability ? `<p><b>How far to trust it:</b> ${esc(e.reliability)}</p>` : ''}${ul('Next steps', e.next_steps)}
+          <p class="md-note">${esc(e.note || '')} The Word / Excel report made now includes this explanation.</p>`;
+      } catch (err) { out.innerHTML = `<p class="md-msg error">Not explained: ${esc(err.message || err)}</p>`; }
+      finally { ev.target.disabled = false; }
+    };
+    return box;
+  }
+  const withExplain = (root, extra) => () => Object.assign({}, extra ? extra() : {}, root._explain ? { explanation: root._explain } : {});
+
   // ------------------------------------------------------------------------------------- Fault diagnosis
   function fdd(root) {
     root.innerHTML = `<p class="md-intro">Finds <b>what is probably wrong</b> with each sensor's equipment - not only that readings are unusual -
@@ -199,7 +231,8 @@
           ${r.sensors.map((x) => `<tr><td>${esc(x.label)}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}</td><td class="num">${n0(x.readings)}</td>
             <td class="num">${x.health == null ? '-' : x.health}</td><td>${esc(x.grade)}</td><td class="num">${x.faults.length}</td></tr>`).join('')}</tbody></table>
           <p class="md-note">${esc(r.method)}</p>`;
-        out.appendChild(filesBox(root, '/api/modules/fdd/files', null, 'Fault diagnosis report'));
+        out.appendChild(explainBox(root, '/api/modules/fdd/explain'));
+        out.appendChild(filesBox(root, '/api/modules/fdd/files', withExplain(root), 'Fault diagnosis report'));
         msg(root, `${T.faults} fault(s) on ${T.sensors} sensor(s), ${esc(r.period_start.slice(0, 10))} to ${esc(r.period_end.slice(0, 10))}.`, 'ok');
       } catch (e) { msg(root, `Not diagnosed: ${esc(e.message || e)}`, 'error'); }
       finally { ev.target.disabled = false; }
@@ -275,7 +308,8 @@
             <td class="num">${x.cv_rmse_pct == null ? '-' : x.cv_rmse_pct + '%'}</td></tr>`).join('')}</tbody></table>
           <p class="md-note">${esc(r.method)}</p>`;
         drawChart(out.querySelector('[data-md=chart]'), r);
-        out.appendChild(filesBox(root, '/api/modules/mv/files', date, 'Verified savings report'));
+        out.appendChild(explainBox(root, '/api/modules/mv/explain', date));
+        out.appendChild(filesBox(root, '/api/modules/mv/files', withExplain(root, date), 'Verified savings report'));
         msg(root, `Baseline ${t.baseline_days} days (${esc(r.period_start.slice(0, 10))} to the day before ${esc(r.fix_date)}), `
           + `reporting ${t.reporting_days} days (${esc(r.fix_date)} to ${esc(r.period_end.slice(0, 10))}).`, 'ok');
       } catch (e) { msg(root, `Not verified: ${esc(e.message || e)}`, 'error'); }
@@ -396,7 +430,8 @@
             <td class="num">${b.coverage_pct}%</td><td class="num">${b.repeat_leakers}</td></tr>`).join('')}</tbody></table>
           <p class="md-note">Integrity: source file SHA-256 ${esc((r.integrity.file_sha256 || '').slice(0, 16))}..., incident log
             (${n0(r.incident_log.count)} rows) SHA-256 ${esc(r.integrity.incident_log_sha256.slice(0, 16))}... - the full hashes are in the record.</p>`;
-        out.appendChild(filesBox(root, '/api/modules/wl_risk/files', null, 'Water-risk record'));
+        out.appendChild(explainBox(root, '/api/modules/wl_risk/explain'));
+        out.appendChild(filesBox(root, '/api/modules/wl_risk/files', withExplain(root), 'Water-risk record'));
         msg(root, `${P.buildings} building(s), ${esc(r.period_start)} to ${esc(r.period_end)}.`, 'ok');
       } catch (e) { msg(root, `Not scored: ${esc(e.message || e)}`, 'error'); }
       finally { ev.target.disabled = false; }

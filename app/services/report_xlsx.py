@@ -457,7 +457,7 @@ def write_ai_sheet(wb, text, gen):
 # ---------------------------------------------------------------- main entry point
 def build_xlsx_report(raw: pd.DataFrame, facts: dict | None, text, location: str, units: str,
                       source_name: str = "", include_data: bool = True, cost: dict | None = None,
-                      ai: dict | None = None) -> bytes:
+                      ai: dict | None = None, diag: dict | None = None) -> bytes:
     d = normalize(raw)
     if len(d) < 2:
         raise ValueError("Need at least 2 readings to build the Excel report.")
@@ -967,6 +967,9 @@ def build_xlsx_report(raw: pd.DataFrame, facts: dict | None, text, location: str
     if ai:                                    # AI anomaly score (services/ai_anomaly.py)
         from app.services import ai_anomaly
         ai_anomaly.add_sheet(wb, ai, 2 if cost else 1)
+    if diag:                                  # Diagnostic chapter (app/modules/diagnostic_section.py)
+        from app.modules.diagnostic_section import add_sheet as add_diag_sheet
+        add_diag_sheet(wb, diag, 1 + bool(cost) + bool(ai))
     wb.active = 0
     from app.services.branding import brand_workbook
     brand_workbook(wb, skip=("Data",))         # logo + copyright (Data: rows are added by xlsx_fast)

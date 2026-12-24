@@ -227,3 +227,90 @@ def test_wl_risk_refuses_ts(client, ts_token):
 def test_bad_token_is_a_400(client):
     r = client.post("/api/modules/fdd", json=body("nope.csv"))
     assert r.status_code == 400 and "upload" in r.get_json()["error"].lower()
+
+
+# ------------------------------------------------------------------ "What this means" + AI report chapter
+@pytest.fixture
+def no_openai(monkeypatch):
+    from app import ai_settings
+    real = ai_settings.load_ai_settings
+    monkeypatch.setattr(ai_settings, "load_ai_settings", lambda: real().__class__(api_key=""))
+
+
+def test_explain_mv_auto_date_is_not_proof(client, no_openai):
+    tok = _upload(client, ts_frame(days=70, fix_day=40), "mv2.csv")
+    r = client.post("/api/modules/mv/explain", json=body(tok, filters={"Site": "Site A"})).get_json()["explain"]
+    assert r["source"] == "built-in" and "not proof" in r["headline"]
+    assert r["what_it_means"] and r["measured_vs_estimated"] and r["next_steps"]
+    real = client.post("/api/modules/mv/explain", json=body(tok, fix_date="2026-07-11", filters={"Site": "Site A"})).get_json()["explain"]
+    assert "not proof" not in real["headline"]
+
+
+def test_explain_fdd_and_wl(client, ts_token, wl_token, no_openai):
+    f = client.post("/api/modules/fdd/explain", json=body(ts_token)).get_json()["explain"]
+    assert "fault" in f["headline"].lower()
+    w = client.post("/api/modules/wl_risk/explain", json=body(wl_token, "Leak minutes")).get_json()["explain"]
+    assert "Leak-risk score" in w["headline"]
+
+
+def test_explain_openai_numbers_checked(monkeypatch, ts_token, client):
+    """OpenAI wording is used, but a sentence with a number that is not in the facts is removed."""
+    from app import ai_settings
+    from app.services import report_ai
+
+    real = ai_settings.load_ai_settings
+    monkeypatch.setattr(ai_settings, "load_ai_settings", lambda: real().__class__(api_key="sk-test", model="m"))
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            return {"choices": [{"message": {"content": json.dumps({
+                "headline": "Faults were found.", "what_it_means": ["Something costs 987654 dollars.", "Fix the unit."],
+                "measured_vs_estimated": ["Costs are estimates."], "reliability": "Rules on readings.",
+                "next_steps": ["Check the sensor."]})}}]}
+
+    monkeypatch.setattr(report_ai, "post_openai", lambda payload, key, timeout: R())
+    e = client.post("/api/modules/fdd/explain", json=body(ts_token)).get_json()["explain"]
+    assert e["source"] == "openai" and e["what_it_means"] == ["Fix the unit."]
+    assert any("987654" in x for x in e["removed_sentences"])
+
+
+def test_reports_include_explanation(client, ts_token, no_openai):
+    from docx import Document
+    r = client.post("/api/modules/fdd/files", json=body(ts_token, format="docx")).get_json()
+    blob = client.get(f"/api/ai-report/file/{r['reports'][0]['token']}").data
+    text = "\n".join(p.text for p in Document(io.BytesIO(blob)).paragraphs)
+    assert "What this means" in text and "How far to trust it" in text
+    given = {"headline": "GIVEN HEADLINE", "what_it_means": ["x"], "measured_vs_estimated": [], "reliability": "", "next_steps": []}
+    r = client.post("/api/modules/fdd/files", json=body(ts_token, format="docx", explanation=given)).get_json()
+    blob = client.get(f"/api/ai-report/file/{r['reports'][0]['token']}").data
+    assert "GIVEN HEADLINE" in "\n".join(p.text for p in Document(io.BytesIO(blob)).paragraphs)
+
+
+def test_ai_report_has_diagnostic_chapter(client, wl_token, no_openai):
+    from docx import Document
+    from openpyxl import load_workbook
+    d = client.post("/api/analyze", json=body(wl_token, "Leak minutes")).get_json()
+    csv = pd.DataFrame(d["rows"]).to_csv(index=False).encode()
+    r = client.post("/api/ai-report", data={"file": (io.BytesIO(csv), "results.csv"), "location": "Tower",
+                                            "format": "both", "include_data": "0", "scope": "analysis",
+                                            "analysis": json.dumps(body(wl_token, "Leak minutes"))},
+                    content_type="multipart/form-data")
+    assert r.status_code == 200, r.get_json()
+    reps = {x["kind"]: x for x in r.get_json()["reports"]}
+    doc = Document(io.BytesIO(client.get(f"/api/ai-report/file/{reps['docx']['token']}").data))
+    heads = [p.text for p in doc.paragraphs if p.style.name.startswith("Heading")]
+    assert "Diagnostic" in heads and "Water-risk score" in heads and "Alerts" in heads
+    wb = load_workbook(io.BytesIO(client.get(f"/api/ai-report/file/{reps['xlsx']['token']}").data), read_only=True)
+    assert "Diagnostic" in wb.sheetnames
+
+
+def test_ai_report_from_saved_file_has_no_chapter(client, wl_token, no_openai):
+    from docx import Document
+    d = client.post("/api/analyze", json=body(wl_token, "Leak minutes")).get_json()
+    csv = pd.DataFrame(d["rows"]).to_csv(index=False).encode()
+    r = client.post("/api/ai-report", data={"file": (io.BytesIO(csv), "results.csv"), "location": "Tower",
+                                            "format": "docx", "scope": "file"}, content_type="multipart/form-data")
+    doc = Document(io.BytesIO(client.get(f"/api/ai-report/file/{r.get_json()['reports'][0]['token']}").data))
+    assert "Diagnostic" not in [p.text for p in doc.paragraphs if p.style.name.startswith("Heading")]

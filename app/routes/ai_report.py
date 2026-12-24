@@ -225,6 +225,11 @@ def _read_results(filename: str, data: bytes) -> pd.DataFrame:
     return pd.read_csv(io.BytesIO(data), encoding="utf-8-sig", low_memory=False)
 
 
+def source_scope_has_analysis(scope, analysis) -> bool:
+    """The Diagnostic chapter needs the analysis behind the results (not a saved results file)."""
+    return str(scope or "") != "file" and isinstance(analysis, dict) and bool(analysis.get("token"))
+
+
 @ai_report_bp.post("")
 def make_report():
     up = request.files.get("file")
@@ -268,15 +273,25 @@ def make_report():
     from app.services import ai_anomaly             # AI anomaly score section
     ai = ai_anomaly.for_results(raw, (analysis or {}).get("value_column") if isinstance(analysis, dict) else "",
                                 analysis if isinstance(analysis, dict) else None)
+    diag = None                                     # Diagnostic chapter (app/modules/diagnostic_section.py)
+    if source_scope_has_analysis(request.form.get("scope"), analysis):
+        try:
+            from app.modules.diagnostic_section import for_analysis as diag_for
+            diag = diag_for(analysis)
+        except Exception:  # noqa: BLE001 - the report is made without the chapter
+            diag = None
     files = []
     if fmt in ("docx", "both"):
-        files.append((base + ".docx", ai_anomaly.add_to_docx(
-            cost_section.add_to_docx(build_report(prepared, facts, text, ref_name), cost), ai)))
+        docx_blob = ai_anomaly.add_to_docx(cost_section.add_to_docx(build_report(prepared, facts, text, ref_name), cost), ai)
+        if diag:
+            from app.modules.diagnostic_section import add_to_docx as diag_docx
+            docx_blob = diag_docx(docx_blob, diag)
+        files.append((base + ".docx", docx_blob))
     if fmt in ("xlsx", "both"):
         try:
             files.append((base + ".xlsx", build_xlsx_report(raw, facts, text, location, units,
                                                             Path(up.filename).name, include_data=include_data,
-                                                            cost=cost, ai=ai)))
+                                                            cost=cost, ai=ai, diag=diag)))
         except Exception as exc:  # keep the Word report if only the Excel part fails
             current_app.logger.exception("Excel report failed")
             if not files:

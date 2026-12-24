@@ -1,7 +1,8 @@
 """Water-risk record - routes and report files.
 
     POST /api/modules/wl_risk         analyze payload (a WL file) + rates -> risk score per building (JSON)
-    POST /api/modules/wl_risk/files   the same + format = docx | xlsx | both -> the water-risk record files
+    POST /api/modules/wl_risk/files   the same + format = docx | xlsx | both (+ explanation) -> the water-risk record files
+    POST /api/modules/wl_risk/explain the same -> "What this means" in plain words (modules/explain.py)
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from app.services.cost_savings import CostRates
 from . import engine
 
 bp = Blueprint("mod_wl_risk", __name__, url_prefix="/api/modules/wl_risk")
+MODULE = "wl_risk"
 PART_LABEL = {"frequency": "Leak frequency", "severity": "Leak severity", "repeat": "Repeat leakers",
               "response": "Response time", "monitoring": "Monitoring coverage"}
 
@@ -45,17 +47,44 @@ def files():
     if not res.get("available"):
         raise ValueError(res.get("reason") or "Nothing to report.")
     base = common.base_name(data, loaded, "water_risk_record")
+    ex = _explanation(data, res)
     out = []
     if fmt in ("docx", "both"):
-        out.append((base + ".docx", build_docx(res)))
+        out.append((base + ".docx", build_docx(res, ex)))
     if fmt in ("xlsx", "both"):
-        out.append((base + ".xlsx", build_xlsx(res)))
+        out.append((base + ".xlsx", build_xlsx(res, ex)))
     facts = {"report_type": "water_risk_record", "source_file": loaded.filename,
              "period_start": res["period_start"], "period_end": res["period_end"], **res["portfolio"]}
     return jsonify(common.store_files(out, facts, "Water-risk record"))
 
 
-def build_docx(res: dict) -> bytes:
+@bp.post("/explain")
+@common.safe
+def explain_route():
+    """The result in plain words ("What this means"): OpenAI with the AI report's key and checks, or built-in."""
+    data = request.get_json(force=True) or {}
+    res, _ = run(data)
+    if not res.get("available"):
+        raise ValueError(res.get("reason") or "Nothing to explain.")
+    from app.modules import explain
+    return jsonify(common.json_safe({"explain": explain.explain(MODULE, res)}))
+
+
+def _explanation(data: dict, res: dict) -> dict | None:
+    """The explanation the page already has (no second OpenAI call), or a new one; None if switched off."""
+    if str(data.get("explain", "1")).lower() in ("0", "false", "no"):
+        return None
+    ex = data.get("explanation")
+    if isinstance(ex, dict) and ex.get("headline"):
+        return ex
+    from app.modules import explain
+    try:
+        return explain.explain(MODULE, res)
+    except Exception:  # noqa: BLE001 - the report is made without it
+        return None
+
+
+def build_docx(res: dict, ex: dict | None = None) -> bytes:
     p, cfg = res["portfolio"], res["settings"]
     doc = common.new_docx("Water-risk record",
                           f"{res.get('customer') or res['source_file']} · {res['period_start']} to {res['period_end']}")
@@ -74,6 +103,8 @@ def build_docx(res: dict) -> bytes:
                      [[b["building"], b["sensors"], f"{b['coverage_pct']}%", b["incidents"],
                        f"{(b['longest_leak_min'] or 0) / 60:.1f} h", f"{b['resolved_within_target_pct']}%",
                        b["repeat_leakers"], b["score"], b["grade"]] for b in res["buildings"]])
+    from app.modules.explain import add_to_doc
+    add_to_doc(doc, ex, "What this means", 2)
     doc.add_heading("2. Score breakdown", level=1)
     doc.add_paragraph("Each part runs from 0 (no risk) to 100; the score is their weighted average.")
     common.add_table(doc, ["Building"] + [f"{PART_LABEL[k]} ({w})" for k, w in res["weights"].items()],
@@ -123,13 +154,14 @@ def build_docx(res: dict) -> bytes:
     return common.docx_bytes(doc)
 
 
-def build_xlsx(res: dict) -> bytes:
+def build_xlsx(res: dict, ex: dict | None = None) -> bytes:
     bcols = ["building", "address", "sensors", "groups", "days", "first_day", "last_day", "coverage_pct", "incidents",
              "incident_days", "leak_minutes", "gallons", "water_cost", "incident_cost", "longest_leak_min",
              "incidents_per_100_sensors_year", "resolved_within_target_pct", "repeat_leakers", "open_leaks_now",
              "score", "grade", "claims_avoided_est", "loss_avoided_est"]
     it = res["integrity"]
-    return common.xlsx_bytes([
+    from app.modules.explain import sheet_rows
+    return common.xlsx_bytes(([("What this means", ["Part", "Text"], sheet_rows(ex))] if ex else []) + [
         ("Buildings", [c.replace("_", " ").capitalize() for c in bcols], [[b[c] for c in bcols] for b in res["buildings"]]),
         ("Score parts", ["Building"] + [PART_LABEL[k] for k in res["weights"]],
          [[b["building"]] + [b["parts"][k] for k in res["weights"]] for b in res["buildings"]]),

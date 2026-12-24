@@ -15,7 +15,6 @@ module route answers {"error": ...} instead of failing the page.
 from __future__ import annotations
 
 import configparser
-from pathlib import Path
 
 from flask import Blueprint, jsonify
 
@@ -35,13 +34,13 @@ modules_bp = Blueprint("modules", __name__, url_prefix="/api/modules")
 
 
 def _ini() -> configparser.ConfigParser:
-    ini = configparser.ConfigParser()
+    """config.ini + config.local.ini, read the same way as every other setting of the app (next to the .exe
+    when frozen; never the private file during tests)."""
     try:
-        from app.config import INI_PATH
-        ini.read([str(f) for f in (INI_PATH, Path(INI_PATH).with_name("config.local.ini")) if Path(f).exists()])
+        from app.server_settings import _read_ini
+        return _read_ini()
     except Exception:  # noqa: BLE001 - defaults
-        pass
-    return ini
+        return configparser.ConfigParser()
 
 
 def setting(section: str, key: str, default=None):

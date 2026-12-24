@@ -2,7 +2,8 @@
 
     POST /api/modules/mv         analyze payload + fix_date (blank: suggested) + mv_from / mv_to (the panel's
                                  Date from / Date to; blank: the analysis period) + rates -> savings JSON
-    POST /api/modules/mv/files   the same + format = docx | xlsx | both -> the savings verification report
+    POST /api/modules/mv/files   the same + format = docx | xlsx | both (+ explanation) -> the savings verification report
+    POST /api/modules/mv/explain the same -> "What this means" in plain words (modules/explain.py)
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from app.services.cost_savings import CostRates
 from . import engine
 
 bp = Blueprint("mod_mv", __name__, url_prefix="/api/modules/mv")
+MODULE = "mv"
 
 
 def run(data: dict):
@@ -45,16 +47,43 @@ def files():
     if not res.get("available"):
         raise ValueError(res.get("reason") or "Nothing to report.")
     base = common.base_name(data, loaded, "verified_savings")
+    ex = _explanation(data, res)
     out = []
     if fmt in ("docx", "both"):
-        out.append((base + ".docx", build_docx(res, loaded)))
+        out.append((base + ".docx", build_docx(res, loaded, ex)))
     if fmt in ("xlsx", "both"):
-        out.append((base + ".xlsx", build_xlsx(res)))
+        out.append((base + ".xlsx", build_xlsx(res, ex)))
     t = res["total"]
     facts = {"report_type": "verified_savings", "source_file": loaded.filename, "fix_date": res["fix_date"],
              "period_start": loaded.period_start, "period_end": loaded.period_end,
              "savings": t.get("savings"), "savings_per_year": t.get("savings_per_year")}
     return jsonify(common.store_files(out, facts, "Verified savings report"))
+
+
+@bp.post("/explain")
+@common.safe
+def explain_route():
+    """The result in plain words ("What this means"): OpenAI with the AI report's key and checks, or built-in."""
+    data = request.get_json(force=True) or {}
+    res, _ = run(data)
+    if not res.get("available"):
+        raise ValueError(res.get("reason") or "Nothing to explain.")
+    from app.modules import explain
+    return jsonify(common.json_safe({"explain": explain.explain(MODULE, res)}))
+
+
+def _explanation(data: dict, res: dict) -> dict | None:
+    """The explanation the page already has (no second OpenAI call), or a new one; None if switched off."""
+    if str(data.get("explain", "1")).lower() in ("0", "false", "no"):
+        return None
+    ex = data.get("explanation")
+    if isinstance(ex, dict) and ex.get("headline"):
+        return ex
+    from app.modules import explain
+    try:
+        return explain.explain(MODULE, res)
+    except Exception:  # noqa: BLE001 - the report is made without it
+        return None
 
 
 def _chart_png(res: dict) -> bytes | None:
@@ -86,7 +115,7 @@ def _chart_png(res: dict) -> bytes | None:
     return b.getvalue()
 
 
-def build_docx(res: dict, loaded) -> bytes:
+def build_docx(res: dict, loaded, ex: dict | None = None) -> bytes:
     from docx.shared import Inches
     import io
     t = res["total"]
@@ -108,6 +137,8 @@ def build_docx(res: dict, loaded) -> bytes:
            + (" - the savings are statistically meaningful." if t["significant"] else " - too uncertain to claim.")) \
         if t.get("uncertainty_pct") is not None else "."
     doc.add_paragraph(verdict + unc)
+    from app.modules.explain import add_to_doc
+    add_to_doc(doc, ex)
     png = _chart_png(res)
     if png:
         doc.add_picture(io.BytesIO(png), width=Inches(6.5))
@@ -135,7 +166,7 @@ def build_docx(res: dict, loaded) -> bytes:
     return common.docx_bytes(doc)
 
 
-def build_xlsx(res: dict) -> bytes:
+def build_xlsx(res: dict, ex: dict | None = None) -> bytes:
     s = res.get("series") or {"dates": [], "actual": [], "baseline": [], "fix_index": 0}
     daily = [[d, "baseline" if i < s["fix_index"] else "reporting", a, b, (b - a) if (i >= s["fix_index"] and a is not None and b is not None) else None]
              for i, (d, a, b) in enumerate(zip(s["dates"], s["actual"], s["baseline"]))]
@@ -149,7 +180,8 @@ def build_xlsx(res: dict) -> bytes:
                                              ("Meets ASHRAE G14", "yes" if t.get("meets_g14") else "no")]]
     sensors = [[x["label"], x.get("avoided"), x.get("avoided_pct"), x.get("savings"), x.get("savings_per_year"),
                 x.get("cv_rmse_pct"), x.get("reason") or ""] for x in res["sensors"]]
-    return common.xlsx_bytes([
+    from app.modules.explain import sheet_rows
+    return common.xlsx_bytes(([("What this means", ["Part", "Text"], sheet_rows(ex))] if ex else []) + [
         ("Summary", ["Item", "Value"], summary),
         ("Daily", ["Date", "Period", "Actual", "Baseline / adjusted", "Avoided"], daily),
         ("Per sensor", ["Sensor", "Avoided", "Avoided %", "Savings $", "Per year $", "CV(RMSE) %", "Note"], sensors),

@@ -1,7 +1,8 @@
 """Fault diagnosis module - routes and report files.
 
     POST /api/modules/fdd         analyze payload + "rates" -> diagnosis JSON (engine.diagnose)
-    POST /api/modules/fdd/files   the same + format = docx | xlsx | both -> report files
+    POST /api/modules/fdd/files   the same + format = docx | xlsx | both (+ explanation from /explain) -> report files
+    POST /api/modules/fdd/explain the same -> "What this means" in plain words (modules/explain.py)
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from app.services.cost_savings import CostRates
 from . import engine
 
 bp = Blueprint("mod_fdd", __name__, url_prefix="/api/modules/fdd")
+MODULE = "fdd"
 
 
 def run(data: dict) -> tuple[dict, common.Loaded]:
@@ -40,17 +42,44 @@ def files():
     if not res.get("available"):
         raise ValueError(res.get("reason") or "Nothing to report.")
     base = common.base_name(data, loaded, "fault_diagnosis")
+    ex = _explanation(data, res)
     out = []
     if fmt in ("docx", "both"):
-        out.append((base + ".docx", build_docx(res, loaded)))
+        out.append((base + ".docx", build_docx(res, loaded, ex)))
     if fmt in ("xlsx", "both"):
-        out.append((base + ".xlsx", build_xlsx(res)))
+        out.append((base + ".xlsx", build_xlsx(res, ex)))
     facts = {"report_type": "fault_diagnosis", "source_file": loaded.filename,
              "period_start": loaded.period_start, "period_end": loaded.period_end, **res["totals"]}
     return jsonify(common.store_files(out, facts, "Fault diagnosis report"))
 
 
-def build_docx(res: dict, loaded) -> bytes:
+@bp.post("/explain")
+@common.safe
+def explain_route():
+    """The result in plain words ("What this means"): OpenAI with the AI report's key and checks, or built-in."""
+    data = request.get_json(force=True) or {}
+    res, _ = run(data)
+    if not res.get("available"):
+        raise ValueError(res.get("reason") or "Nothing to explain.")
+    from app.modules import explain
+    return jsonify(common.json_safe({"explain": explain.explain(MODULE, res)}))
+
+
+def _explanation(data: dict, res: dict) -> dict | None:
+    """The explanation the page already has (no second OpenAI call), or a new one; None if switched off."""
+    if str(data.get("explain", "1")).lower() in ("0", "false", "no"):
+        return None
+    ex = data.get("explanation")
+    if isinstance(ex, dict) and ex.get("headline"):
+        return ex
+    from app.modules import explain
+    try:
+        return explain.explain(MODULE, res)
+    except Exception:  # noqa: BLE001 - the report is made without it
+        return None
+
+
+def build_docx(res: dict, loaded, ex: dict | None = None) -> bytes:
     t = res["totals"]
     doc = common.new_docx("Fault diagnosis report",
                           f"{loaded.customer or loaded.filename} · {res['period_start'][:10]} to {res['period_end'][:10]}")
@@ -60,6 +89,8 @@ def build_docx(res: dict, loaded) -> bytes:
         f"{t['high']} high, {t['medium']} medium and {t['low']} low priority. Estimated cost of the faults: "
         f"{common.money(t['annual_cost'])} a year. Portfolio health {t['health'] if t['health'] is not None else '-'} / 100 "
         f"(grade {t['grade']}).")
+    from app.modules.explain import add_to_doc
+    add_to_doc(doc, ex)
     doc.add_heading("Faults by priority", level=1)
     if res["faults"]:
         common.add_table(doc, ["#", "Priority", "Fault", "Sensor", "Confidence", "Cost / year"],
@@ -102,13 +133,14 @@ def build_docx(res: dict, loaded) -> bytes:
     return common.docx_bytes(doc)
 
 
-def build_xlsx(res: dict) -> bytes:
+def build_xlsx(res: dict, ex: dict | None = None) -> bytes:
     faults = [[i, f["severity"], f["title"], f["category"], f["sensor"], f["site"], round(100 * f["confidence"]),
                f["annual_cost"], f["hours"], f.get("first"), f.get("last"), f["evidence"], "; ".join(f["causes"]),
                "; ".join(f["actions"])] for i, f in enumerate(res["faults"], 1)]
     sensors = [[x["label"], x["site"], x.get("sensor_id"), x["readings"], x["start"], x["end"], x.get("interval_min"),
                 x.get("health"), x["grade"], len(x["faults"]), x.get("annual_cost")] for x in res["sensors"]]
-    return common.xlsx_bytes([
+    from app.modules.explain import sheet_rows
+    return common.xlsx_bytes(([("What this means", ["Part", "Text"], sheet_rows(ex))] if ex else []) + [
         ("Faults", ["#", "Priority", "Fault", "Category", "Sensor", "Site", "Confidence %", "Cost / year ($)",
                     "Hours", "First", "Last", "Evidence", "Probable causes", "Recommended actions"], faults),
         ("Sensor health", ["Sensor", "Site", "Sensor ID", "Readings", "Start", "End", "Interval (min)", "Health",
