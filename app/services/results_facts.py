@@ -156,7 +156,10 @@ def compute_facts(df: pd.DataFrame, location: str = "", units: str = "", source_
     u = units or ""
     t, v = d["Timestamp"], d["Value"]
     step_min = t.diff().dt.total_seconds() / 60
-    interval = float(step_min.median())
+    # several sensors read at the same times (multi-sensor / WL daily rows): many steps are 0, so the
+    # reading interval is the median of the steps that move forward (a 0 interval divided by zero below)
+    forward = step_min[step_min > 0]
+    interval = float(forward.median()) if len(forward) else 0.0
     per_day = max(1, int(round(24 * 60 / interval))) if interval > 0 else 96
 
     # ---- data gaps
@@ -164,7 +167,7 @@ def compute_facts(df: pd.DataFrame, location: str = "", units: str = "", source_
     gaps = []
     for i in np.where(step_min > gap_limit)[0]:
         gaps.append({"start": _ts(t[i - 1]), "end": _ts(t[i]), "minutes": _r(step_min[i], 0),
-                     "duration": _dur(step_min[i]), "missing_readings": int(round(step_min[i] / interval)) - 1})
+                     "duration": _dur(step_min[i]), "missing_readings": (int(round(step_min[i] / interval)) - 1) if interval > 0 else None})
     after_gap = set(int(i) for i in np.where(step_min > gap_limit)[0])
 
     # ---- settings detected from the file
