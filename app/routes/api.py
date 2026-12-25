@@ -7,7 +7,7 @@ from flask import Blueprint, request, jsonify
 from app.config import Config
 from app.services.data_loader import read_table, read_sheet, list_sheets, column_names, extract_series, DataLoadError, group_values, group_combos
 from app.services.data_loader import last_meta, last_extras, set_extras
-from app.services import history_writer
+from app.services import history_writer, json_upload
 import numpy as np
 from app.services.extreme_change_engine import (
     ExtremeParams, ChangeParams, MaterialityWeights, run_analysis,
@@ -93,7 +93,7 @@ from app.services.report_generator import (
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
-ALLOWED_EXTENSIONS = (".csv", ".xlsx", ".xlsm")
+ALLOWED_EXTENSIONS = (".csv", ".xlsx", ".xlsm", ".json")
 
 
 @api_bp.post("/upload")
@@ -102,12 +102,18 @@ def upload():
     if not file or not file.filename:
         return jsonify({"error": "No file selected."}), 400
     if not file.filename.lower().endswith(ALLOWED_EXTENSIONS):
-        return jsonify({"error": "Only .csv, .xlsx, or .xlsm files are supported."}), 400
+        return jsonify({"error": "Only .csv, .xlsx, .xlsm, or .json files are supported."}), 400
 
-    token = uuid.uuid4().hex
-    ext = ".xlsx" if file.filename.lower().endswith((".xlsx", ".xlsm")) else ".csv"
-    path = Config.UPLOAD_DIR / f"{token}{ext}"
-    file.save(str(path))
+    if json_upload.is_json(file.filename):                      # becomes the CSV of the same rows
+        try:
+            path = json_upload.save_upload(file, "ts")
+        except DataLoadError as exc:
+            return jsonify({"error": str(exc)}), 400
+    else:
+        token = uuid.uuid4().hex
+        ext = ".xlsx" if file.filename.lower().endswith((".xlsx", ".xlsm")) else ".csv"
+        path = Config.UPLOAD_DIR / f"{token}{ext}"
+        file.save(str(path))
     payload, status = upload_payload(path, file.filename)
     if status == 200 and _is_leak_incident_file(payload.get("columns") or []):
         try:

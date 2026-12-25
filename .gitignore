@@ -71,3 +71,8 @@ logs/
 
 # Utility tab > File converter results
 converted/
+
+# JSON data files with customer data, and investor figures: this PC only
+data_files/
+info_main/investors/Titanium_Analytics_Investor_Model.xlsx
+info_main/investors/Titanium_Analytics_Price_Valuation_Investor_Numbers.docx

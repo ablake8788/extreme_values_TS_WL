@@ -7,18 +7,33 @@ step 1 (columns, parameters, Max time gap, analysis, reports, Reset) is the same
   GET  /api/source/sites                  sites for the first dropdown
   GET  /api/source/points?site_id=...     points of a site
   POST /api/source/load                   {site_id, point_id, date_from, date_to} -> same answer as /api/upload
+
+"API" data source: the same step 1, but the data comes as JSON from an API that has put the
+metadata (ScyllaDB) and the readings / incidents (InfluxDB) together (services/sources/api_source.py).
+
+  GET  /api/source/api/status             configured? (no address, no token)
+  GET  /api/source/api/sites?kind=ts|wl   sites for the dropdown
+  POST /api/source/api/load/ts            {site_id ("" = all), date_from, date_to} -> /api/upload answer
+  POST /api/source/api/load/wl            the same + step (hour | day | week) -> /api/wl/upload answer
+
+Clients may use the API too (not the Live system), only for the customers the admin gave them on the
+Security tab: other sites are not listed, asking for one is refused, and the answer is checked again.
 """
 from __future__ import annotations
 
 import threading
+import uuid
+from datetime import datetime
 
 import pandas as pd
 from flask import Blueprint, current_app, jsonify, request
 
 from app.config import Config
 from app.services.data_loader import DataLoadError, column_names, read_table
-from app.services.sources import (InfluxReadings, ScyllaMetadata, SourceError, build_export_frame,
-                                  load_source_settings, write_upload)
+from app.services.sources import (ApiClient, InfluxReadings, ScyllaMetadata, SourceError, build_export_frame, build_frame,
+                                  load_api_settings, load_source_settings, write_upload)
+from app.security import client_scope, customer_allowed, tabs
+from app.services.sources.api_source import KINDS
 from app.services.sources.builder import safe_name
 
 source_bp = Blueprint("source", __name__, url_prefix="/api/source")
@@ -156,3 +171,144 @@ def load():
                    "point_name": point.get("point_name") or point_id, "units": point.get("units") or "",
                    "timezone": tz, "first": str(rows["time"].iloc[0]), "last": str(rows["time"].iloc[-1])},
     })
+
+
+# ------------------------------------------------------------------ API (JSON)
+def _kind(value) -> str | None:
+    return value if value in KINDS else None
+
+
+NO_CUSTOMERS = ("No customers are assigned to your account yet, so there are no sites to choose from. "
+                "Ask your administrator to add them on the Security tab.")
+NOT_AVAILABLE = "The API is not available right now. Please tell your administrator."
+
+
+def _api_error(exc, scope):
+    """Admins see the reason; a client does not get the names of settings and files."""
+    text = str(exc)
+    if scope is not None and ("[api_source]" in text or "config.local.ini" in text or "api_contract" in text):
+        text = NOT_AVAILABLE
+    return _err(text, 502)
+
+
+def _client_sites(api, kind: str, scope) -> list[dict]:
+    """The sites this client may use: those whose customer the admin gave them."""
+    return [s for s in api.sites(kind) if customer_allowed(scope, s["customer"])]
+
+
+def _client_load(api, kind: str, scope, site_id: str, date_from: str, date_to: str) -> dict | None:
+    """Like ApiClient.load, for a client: site by site, never "every site". None = not their site."""
+    sites = _client_sites(api, kind, scope)
+    if site_id:
+        sites = [s for s in sites if s["site_id"] == site_id]
+        if not sites:
+            return None
+    out = {"metadata": [], "rows": [], "units": {}}
+    for s in sites:
+        part = api.load(kind, s["site_id"], date_from, date_to)
+        # the answer itself must say whose data it is, whatever was asked for
+        rows = part["rows"] if part["rows"] and not part["metadata"] else part["metadata"]
+        if part["rows"] and not all(customer_allowed(scope, m.get("Customer")) for m in rows):
+            raise SourceError("The API sent data without your customer name, so it was not loaded. Please tell your administrator.")
+        out["metadata"] += part["metadata"]
+        out["rows"] += part["rows"]
+        out["units"].update(part["units"])
+        if len(out["rows"]) > api.s.max_rows:
+            raise SourceError(f"More than {api.s.max_rows:,} rows in this range - choose a shorter date range or one site.")
+    return out
+
+
+@source_bp.get("/api/status")
+def api_status():
+    st = load_api_settings().public_status()
+    if client_scope() is not None and not st["configured"]:
+        st.update(missing=[], problem="The API is not set up yet. Please tell your administrator.")
+    return jsonify(st)
+
+
+@source_bp.get("/api/sites")
+def api_sites():
+    kind = _kind(request.args.get("kind", "ts"))
+    if not kind:
+        return _err("kind = ts | wl")
+    scope = client_scope()
+    if scope is not None and ("analysis" if kind == "ts" else "wl_analysis") not in tabs():
+        return _err("This part of the app is not available for your account.", 403)
+    try:
+        api = ApiClient(load_api_settings())
+        if scope is None:
+            return jsonify({"sites": api.sites(kind)})
+        if not scope["customers"]:
+            return jsonify({"sites": [], "note": NO_CUSTOMERS})
+        return jsonify({"sites": _client_sites(api, kind, scope)})
+    except SourceError as exc:
+        return _api_error(exc, scope)
+
+
+def _api_dates(data: dict, max_days: int) -> tuple[str, str]:
+    """Site-local dates, both included."""
+    try:
+        a, b = (pd.Timestamp(datetime.strptime(str(data.get(k) or ""), "%Y-%m-%d")) for k in ("date_from", "date_to"))
+    except ValueError:
+        raise ValueError("Dates must look like 2026-05-25.")
+    if b < a:
+        raise ValueError("'To' must be on or after 'From'.")
+    if (b - a).days + 1 > max_days:
+        raise ValueError(f"Choose at most {max_days} days.")
+    return a.strftime("%Y-%m-%d"), b.strftime("%Y-%m-%d")
+
+
+@source_bp.post("/api/load/<kind>")
+def api_load(kind):
+    from app.routes.api import upload_payload
+    from app.services import water_leak
+
+    if not _kind(kind):
+        return _err("kind = ts | wl", 404)
+    data = request.get_json(silent=True) or {}
+    site_id = str(data.get("site_id") or "").strip()
+    step = str(data.get("step") or water_leak.DEFAULT_STEP).strip().lower()
+    if kind == "wl" and step not in water_leak.STEPS:
+        return _err("Time step = hour, day or week.")
+    settings = load_api_settings()
+    try:
+        date_from, date_to = _api_dates(data, settings.max_days)
+    except ValueError as exc:
+        return _err(str(exc))
+    scope = client_scope()
+    if scope is not None and not scope["customers"]:
+        return _err(NO_CUSTOMERS, 403)
+    try:
+        api = ApiClient(settings)
+        if scope is None:
+            answer = api.load(kind, site_id, date_from, date_to)
+        else:
+            answer = _client_load(api, kind, scope, site_id, date_from, date_to)
+            if answer is None:
+                return _err("This site is not available for your account.", 403)
+        if not answer["rows"]:
+            what = "readings" if kind == "ts" else "leak incidents"
+            return _err(f"The API has no {what} between {date_from} and {date_to}.", 404)
+        frame = build_frame(kind, answer)
+    except SourceError as exc:
+        return _api_error(exc, scope)
+
+    names = frame["Site" if kind == "ts" else "Location"].iloc[1 if kind == "ts" else 0:].dropna().unique()
+    label = str(names[0]) if len(names) == 1 else f"{len(names)} sites" if len(names) else "API"
+    filename = f"{safe_name(label)} (API).csv"
+    token = write_upload(frame, Config.UPLOAD_DIR)
+    path, info = Config.UPLOAD_DIR / token, None
+    if kind == "wl":                            # incidents -> one reading per sensor and step, like the WL upload
+        incidents, path = path, Config.UPLOAD_DIR / (uuid.uuid4().hex + ".csv")
+        try:
+            info = water_leak.convert_file(incidents, path, step)
+        except DataLoadError as exc:
+            return _err(str(exc))
+        finally:
+            incidents.unlink(missing_ok=True)
+    payload, status = upload_payload(path, filename)
+    if status == 200:
+        payload["source"] = {"channel": "API", "label": label, "date_from": date_from, "date_to": date_to}
+        if info:
+            payload["wl"] = info
+    return jsonify(payload), status

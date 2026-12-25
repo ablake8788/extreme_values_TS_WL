@@ -38,6 +38,12 @@ session_hours = 12
 ; Layout: upstream/scylla_schema.cql and upstream/influx_schema.md.
 ; Use READ-ONLY credentials. Check with: .venv\Scripts\python.exe tools\check_sources.py
 
+; API (step 1 "API"): JSON with the metadata and readings together. See upstream/api_contract.md.
+; Try it without the real API: .venv\Scripts\python.exe tools\mock_api_server.py --help
+[api_source]
+; url = https://api.example.com/v1
+; token = <read-only token>
+
 [influx]
 ; url = https://influx.example.local:8086
 ; org = titanium

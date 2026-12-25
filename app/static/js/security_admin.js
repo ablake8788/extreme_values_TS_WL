@@ -151,13 +151,13 @@
   const PAGES = () => (info && info.client_tabs) || [
     { key: 'analysis', label: 'TS Analysis' }, { key: 'history', label: 'TS History' },
     { key: 'wl_analysis', label: 'WL Analysis' }, { key: 'wl_history', label: 'WL History' },
-    { key: 'summary', label: 'Analytics Summary' }];
+    { key: 'summary', label: 'Analytics Summary' }, { key: 'api', label: 'API load' }];
   const PRESETS = { TS: ['analysis', 'history'], WL: ['wl_analysis', 'wl_history'], Both: null };
 
   function pagesBox(have) {
     const on = new Set(have && have.length ? have : PAGES().map((p) => p.key));
     return `<div class="se-pages" data-k="pages">${PAGES().map((p) =>
-      `<label><input type="checkbox" value="${p.key}" ${on.has(p.key) ? 'checked' : ''}> ${esc(p.label)}</label>`).join('')}
+      `<label${p.key === 'api' ? ' title="Upload data: the API choice on TS / WL Analysis, for the sites of the customers below"' : ''}><input type="checkbox" value="${p.key}" ${on.has(p.key) ? 'checked' : ''}> ${esc(p.label)}</label>`).join('')}
       ${Object.keys(PRESETS).map((n) => `<button type="button" class="secondary se-preset" data-preset="${n}" title="Tick the ${n === 'Both' ? 'TS and WL' : n} pages">${n}</button>`).join('')}</div>`;
   }
   function wirePages(box) {
@@ -166,6 +166,7 @@
         const want = PRESETS[b.dataset.preset];
         const keepSummary = box.querySelector('input[value=summary]').checked;
         box.querySelectorAll('input[type=checkbox]').forEach((c) => {
+          if (c.value === 'api') return;                                   // a right, not a page: stays as it is
           c.checked = want ? (want.includes(c.value) || (c.value === 'summary' && keepSummary)) : true;
         });
       };
@@ -175,7 +176,7 @@
     const on = new Set((have || []).map((c) => c.toLowerCase()));
     const known = (info && info.customers) || [];
     const all = known.concat((have || []).filter((c) => !known.some((k) => k.toLowerCase() === c.toLowerCase())));
-    return `<div class="se-custs" data-k="customers"><b>Customers</b> <span class="se-none">(runs and summaries they see; none = only their own)</span>
+    return `<div class="se-custs" data-k="customers"><b>Customers</b> <span class="se-none">(runs, summaries and API sites they see; none = only their own runs, no API sites)</span>
       <div class="se-cl">${all.length ? all.map((c) =>
         `<label><input type="checkbox" value="${esc(c)}" ${on.has(c.toLowerCase()) ? 'checked' : ''}> ${esc(c)}</label>`).join('')
         : '<span class="se-none">No customers in the database yet - type one below.</span>'}</div>

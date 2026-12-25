@@ -200,11 +200,16 @@ def test_client_kinds(monkeypatch):
 
 def test_tabs_are_checked():
     assert user_store._check_tabs(["history", "analysis", "nonsense"]) == "analysis,history"
-    assert user_store._check_tabs(list(user_store.CLIENT_TABS)) == ""            # all = NULL
+    assert user_store._check_tabs(list(user_store.CLIENT_ACCESS)) == ""          # all = NULL
+    assert user_store._check_tabs(["api", "analysis"]) == "analysis,api"
+    assert user_store._check_tabs(list(user_store.CLIENT_TABS)) == ",".join(user_store.CLIENT_TABS)      # without API load
+    with pytest.raises(UserStoreError):
+        user_store._check_tabs(["api"])                                          # a right alone is no page
     assert user_store._check_tabs(None) is None
     with pytest.raises(UserStoreError, match="at least one page"):
         user_store._check_tabs([])
-    assert user_store.tabs_list(None) == list(user_store.CLIENT_TABS)
+    assert user_store.tabs_list(None) == list(user_store.CLIENT_ACCESS)
+    assert user_store.tabs_list("analysis,history") == ["analysis", "history"]   # saved before: no API until ticked
     assert user_store.tabs_list("wl_history,wl_analysis") == ["wl_analysis", "wl_history"]
 
 

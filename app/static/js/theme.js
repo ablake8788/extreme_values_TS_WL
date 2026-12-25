@@ -9,7 +9,7 @@
   window.__tiThemeLoaded = true;
 
   const STEP_HINTS = {
-    upload: 'CSV or Excel file',
+    upload: 'CSV, Excel or JSON file',
     columns: 'Time and value',
     parameters: 'Detection settings',
     results: 'Chart and listing',

@@ -45,6 +45,8 @@ ACTIONS = [
     ("POST", r"^/api/upload$", "Upload file", "TS"),
     ("POST", r"^/api/wl/upload$", "Upload file", "WL"),
     ("POST", r"^/api/source/load$", "Load live data", "TS"),
+    ("POST", r"^/api/source/api/load/ts$", "Load API data", "TS"),
+    ("POST", r"^/api/source/api/load/wl$", "Load API data", "WL"),
     ("POST", r"^/api/analyze$", "Run analysis", None),
     ("POST", r"^/api/analyze/view$", "Change results view", None),
     ("POST", r"^/api/report$", "Generate report and chart", None),

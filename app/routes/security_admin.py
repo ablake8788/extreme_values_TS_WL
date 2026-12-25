@@ -59,7 +59,7 @@ def _customer_names(st: dict) -> list[str]:
 def status():
     out = user_store.status()
     out.update(roles=list(user_store.ROLES), min_password=user_store.MIN_PASSWORD,
-               client_tabs=[{"key": k, "label": v} for k, v in user_store.CLIENT_TABS.items()],
+               client_tabs=[{"key": k, "label": v} for k, v in user_store.CLIENT_ACCESS.items()],
                customers=_customer_names(out),
                me=_me(), my_id=session.get("tal_uid"))
     return jsonify(out)

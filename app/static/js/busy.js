@@ -23,6 +23,7 @@
   //   section       -> panel whose heading gets a "Working..." / "Ready" label
   const JOBS = [
     [/\/api\/upload(\?|$)/, 'Reading the file', 'quick', null],
+    [/\/api\/source\/api\/load\/(ts|wl)(\?|$)/, 'Loading from the API', 'quick', null],
     [/\/api\/analyze\/view(\?|$)/, 'Loading the sensor', 'quick', null],
     [/\/api\/analyze(\?|$)/, 'Running the analysis', 'report', 'resultsPanel'],
     [/\/api\/ai-report(\?|$)/, 'Building the AI report', 'report', 'aiReportPanel'],

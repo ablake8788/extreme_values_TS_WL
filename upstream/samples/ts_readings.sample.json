@@ -1,0 +1,117 @@
+{
+  "kind": "ts",
+  "metadata": [
+    {
+      "Customer": "Example Stores",
+      "Site": "Example Store North",
+      "Address": "1 Example Road, Springfield",
+      "Network Id": "NETWORK-001",
+      "SensorCategory": "AHU1 temperature",
+      "Sensor location": "1st Floor Conference Room (channel 0)",
+      "SensorID": "SENSOR-001",
+      "Timezone": "America/New_York"
+    },
+    {
+      "Customer": "Example Stores",
+      "Site": "Example Store South",
+      "Address": "2 Example Road, Springfield",
+      "Network Id": "NETWORK-002",
+      "SensorCategory": "AHU1 temperature",
+      "Sensor location": null,
+      "SensorID": "SENSOR-002",
+      "Timezone": "America/New_York"
+    },
+    {
+      "Customer": "Example Stores",
+      "Site": "Example Store North",
+      "Address": "1 Example Road, Springfield",
+      "Network Id": null,
+      "SensorCategory": "AHU1 temperature",
+      "Sensor location": null,
+      "SensorID": "SENSOR-003",
+      "Timezone": "America/New_York"
+    },
+    {
+      "Customer": "Example Stores",
+      "Site": "Example Store North",
+      "Address": "1 Example Road, Springfield",
+      "Network Id": null,
+      "SensorCategory": "AHU1 temperature",
+      "Sensor location": null,
+      "SensorID": "SENSOR-004",
+      "Timezone": "America/New_York"
+    },
+    {
+      "Customer": "Example Stores",
+      "Site": "Example Store North",
+      "Address": "1 Example Road, Springfield",
+      "Network Id": null,
+      "SensorCategory": "AHU1 temperature",
+      "Sensor location": null,
+      "SensorID": "SENSOR-005",
+      "Timezone": "America/New_York"
+    },
+    {
+      "Customer": "Example Stores",
+      "Site": "Example Store South",
+      "Address": "2 Example Road, Springfield",
+      "Network Id": null,
+      "SensorCategory": "AHU1 temperature",
+      "Sensor location": null,
+      "SensorID": "SENSOR-006",
+      "Timezone": "America/New_York"
+    },
+    {
+      "Customer": "Example Stores",
+      "Site": "Example Store South",
+      "Address": "2 Example Road, Springfield",
+      "Network Id": null,
+      "SensorCategory": "AHU1 temperature",
+      "Sensor location": null,
+      "SensorID": "SENSOR-007",
+      "Timezone": "America/New_York"
+    }
+  ],
+  "readings": [
+    {
+      "SensorID": "SENSOR-001",
+      "Timestamp (UTC)": 1779722069,
+      "Day/Night": "Day",
+      "AHU 1 (channel 0)": 73.7888,
+      "Outside Temperature": 83.5
+    },
+    {
+      "SensorID": "SENSOR-001",
+      "Timestamp (UTC)": 1779722942,
+      "Day/Night": "Day",
+      "AHU 1 (channel 0)": 74.0714,
+      "Outside Temperature": 83.5
+    },
+    {
+      "SensorID": "SENSOR-001",
+      "Timestamp (UTC)": 1779723845,
+      "Day/Night": "Day",
+      "AHU 1 (channel 0)": 73.7888,
+      "Outside Temperature": 83.5
+    },
+    {
+      "SensorID": "SENSOR-001",
+      "Timestamp (UTC)": 1779724748,
+      "Day/Night": "Day",
+      "AHU 1 (channel 0)": 73.2236,
+      "Outside Temperature": 83.5
+    },
+    {
+      "SensorID": "SENSOR-001",
+      "Timestamp (UTC)": 1779725651,
+      "Day/Night": "Day",
+      "AHU 1 (channel 0)": 72.3758,
+      "Outside Temperature": 83.5
+    }
+  ],
+  "next_cursor": null,
+  "units": {
+    "AHU 1 (channel 0)": "Fahrenheit",
+    "Outside Temperature": "Fahrenheit"
+  }
+}

@@ -11,7 +11,7 @@
                             site / sensor group / sensor, set the parameters, run the analysis,
                             results, Generate report & chart, Word / Excel files - all as on the
                             Analysis tab, with the same /api/* routes.
-    POST /api/wl/upload     form: file (.xlsx / .xlsm / .csv incident file), step = hour | day | week.
+    POST /api/wl/upload     form: file (.xlsx / .xlsm / .csv / .json incident file), step = hour | day | week.
                             The incidents become readings (services/water_leak.py), saved as an
                             upload like any other; the answer is the /api/upload answer + "wl".
 """
@@ -25,12 +25,13 @@ from pathlib import Path
 from flask import Blueprint, jsonify, render_template, request, send_file
 
 from app.config import Config
+from app.services import json_upload
 from app.services import water_leak as wl
 from app.services.data_loader import DataLoadError
 
 wl_bp = Blueprint("water_leak", __name__)
 
-ALLOWED = (".csv", ".xlsx", ".xlsm")
+ALLOWED = (".csv", ".xlsx", ".xlsm", ".json")
 
 
 @wl_bp.get("/wl")
@@ -50,15 +51,18 @@ def wl_upload():
         return jsonify({"error": "No file selected."}), 400
     name = file.filename
     if not name.lower().endswith(ALLOWED):
-        return jsonify({"error": "Only .csv, .xlsx, or .xlsm files are supported."}), 400
+        return jsonify({"error": "Only .csv, .xlsx, .xlsm, or .json files are supported."}), 400
     step = (request.form.get("step") or wl.DEFAULT_STEP).strip().lower()
 
     Config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     token = uuid.uuid4().hex
     src = Config.UPLOAD_DIR / f"{token}_wlsrc{os.path.splitext(name)[1].lower()}"
     dest = Config.UPLOAD_DIR / f"{token}.csv"
-    file.save(str(src))
     try:
+        if json_upload.is_json(name):
+            src = json_upload.save_upload(file, "wl")           # the incidents as CSV
+        else:
+            file.save(str(src))
         info = wl.convert_file(src, dest, step)
     except DataLoadError as exc:
         return jsonify({"error": str(exc)}), 400
@@ -80,11 +84,18 @@ def _keep_source(file) -> tuple[str, Path] | tuple[None, str]:
     if not name:
         return None, "No file selected."
     if not name.lower().endswith(ALLOWED):
-        return None, "Only .csv, .xlsx, or .xlsm files are supported."
+        return None, "Only .csv, .xlsx, .xlsm, or .json files are supported."
     Config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     token = uuid.uuid4().hex
-    path = Config.UPLOAD_DIR / f"wlsrc_{token}{os.path.splitext(name)[1].lower()}"
-    file.save(str(path))
+    if json_upload.is_json(name):
+        path = Config.UPLOAD_DIR / f"wlsrc_{token}.csv"
+        try:
+            os.replace(json_upload.save_upload(file, "wl"), path)
+        except DataLoadError as exc:
+            return None, str(exc)
+    else:
+        path = Config.UPLOAD_DIR / f"wlsrc_{token}{os.path.splitext(name)[1].lower()}"
+        file.save(str(path))
     (Config.UPLOAD_DIR / f"wlsrc_{token}.name").write_text(name, encoding="utf-8")
     return token, path
 

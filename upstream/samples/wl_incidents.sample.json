@@ -1,0 +1,54 @@
+{
+  "kind": "wl",
+  "metadata": [
+    {
+      "Location": "Example Tower",
+      "FileName": "Example water leaks",
+      "Customer": "Example Properties",
+      "Address": "3 Example Road, Springfield"
+    }
+  ],
+  "incidents": [
+    {
+      "Location": "Example Tower",
+      "Incident - Description": "Detected leak event from sensor group Floor 16",
+      "Incident - Start": "2025-09-18T23:07:35",
+      "Incident - End": "2025-09-19T03:17:32",
+      "Status - Sensor Groups": "Floor 16",
+      "Status - Sensors": "1616-bathroom1-leaksensor: false"
+    },
+    {
+      "Location": "Example Tower",
+      "Incident - Description": "Detected leak event from sensor group Floor 15",
+      "Incident - Start": "2025-09-18T07:27:08",
+      "Incident - End": "2025-09-18T09:37:07",
+      "Status - Sensor Groups": "Floor 15",
+      "Status - Sensors": "1503-bathroom1-leaksensor: false, 1501-washing-machine-leaksensor: false"
+    },
+    {
+      "Location": "Example Tower",
+      "Incident - Description": "Detected leak event from sensor group Floor 15",
+      "Incident - Start": "2025-09-18T06:50:36",
+      "Incident - End": "2025-09-18T07:19:39",
+      "Status - Sensor Groups": "Floor 15",
+      "Status - Sensors": "1503-bathroom1-leaksensor: false"
+    },
+    {
+      "Location": "Example Tower",
+      "Incident - Description": "Detected leak event from sensor group Floor 5",
+      "Incident - Start": "2025-09-17T14:36:25",
+      "Incident - End": "2025-09-17T14:48:18",
+      "Status - Sensor Groups": "Floor 5",
+      "Status - Sensors": "501 - Half Bathroom: false"
+    },
+    {
+      "Location": "Example Tower",
+      "Incident - Description": "Detected leak event from sensor group Floor 15",
+      "Incident - Start": "2025-09-17T07:45:07",
+      "Incident - End": "2025-09-17T12:25:03",
+      "Status - Sensor Groups": "Floor 15",
+      "Status - Sensors": "1503-bathroom1-leaksensor: false"
+    }
+  ],
+  "next_cursor": null
+}

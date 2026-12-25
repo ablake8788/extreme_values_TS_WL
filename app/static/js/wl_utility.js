@@ -72,9 +72,9 @@
         and download its readings or incident list for Excel or another reporting tool.</p>
       <div class="wu-step">
         <h3>1. Check the file</h3>
-        <p class="muted" style="margin:0 0 8px">A file in the water leak template (.xlsx or .csv): Incident - Start, Incident - End,
+        <p class="muted" style="margin:0 0 8px">A file in the water leak template (.xlsx, .csv or .json): Incident - Start, Incident - End,
           Status - Sensor Groups and Status - Sensors, e.g. Ladd_water_leaks_raw_template.xlsx. Nothing is saved.</p>
-        <div class="wu-row"><input type="file" data-wu="file" accept=".csv,.xlsx,.xlsm"><button type="button" data-wu="check">Check file</button></div>
+        <div class="wu-row"><input type="file" data-wu="file" accept=".csv,.xlsx,.xlsm,.json"><button type="button" data-wu="check">Check file</button></div>
         <p class="wu-msg" data-wu="m1" role="status"></p>
         <div data-wu="result"></div>
       </div>

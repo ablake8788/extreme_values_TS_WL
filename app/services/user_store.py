@@ -31,6 +31,9 @@ CLIENT_TABS = {
     "wl_history": "WL History",
     "summary": "Analytics Summary",
 }
+# rights next to the pages, ticked in the same place on the Security tab and kept in the same column
+CLIENT_RIGHTS = {"api": "API load"}               # step 1 "API" on TS / WL Analysis, their customers' sites only
+CLIENT_ACCESS = {**CLIENT_TABS, **CLIENT_RIGHTS}
 MIN_PASSWORD = 10
 _NAME = re.compile(r"^[A-Za-z0-9._@-]{3,80}$")
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -105,8 +108,8 @@ def _iso(v):
 
 def tabs_list(value) -> list[str]:
     """AllowedTabs from the database -> the client's pages in tab order (NULL / empty = all)."""
-    keys = [k.strip() for k in str(value or "").split(",") if k.strip() in CLIENT_TABS]
-    return [k for k in CLIENT_TABS if k in keys] or list(CLIENT_TABS)
+    keys = [k.strip() for k in str(value or "").split(",") if k.strip() in CLIENT_ACCESS]
+    return [k for k in CLIENT_ACCESS if k in keys] or list(CLIENT_ACCESS)
 
 
 def _check_tabs(tabs):
@@ -115,10 +118,10 @@ def _check_tabs(tabs):
         return None
     if isinstance(tabs, str):
         tabs = tabs.split(",")
-    keys = [k for k in CLIENT_TABS if k in {str(t).strip() for t in tabs}]
-    if not keys:
+    keys = [k for k in CLIENT_ACCESS if k in {str(t).strip() for t in tabs}]
+    if not set(keys) & set(CLIENT_TABS):
         raise UserStoreError("Give the client at least one page (TS Analysis, TS History, WL Analysis, WL History or Summary).")
-    return "" if len(keys) == len(CLIENT_TABS) else ",".join(keys)     # "" = all (stored as NULL)
+    return "" if len(keys) == len(CLIENT_ACCESS) else ",".join(keys)     # "" = all (stored as NULL)
 
 
 def _row(r) -> dict:

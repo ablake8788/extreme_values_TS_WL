@@ -43,8 +43,8 @@ def me():
     out = {"user": session.get("tal_user") or "local", "role": role, "account": False,
            "min_password": user_store.MIN_PASSWORD, "pages": [], "customers": []}
     if role == "client":
-        from app.security import tabs
-        out["pages"] = [user_store.CLIENT_TABS[k] for k in tabs()]
+        from app.security import api_allowed, tabs
+        out["pages"] = [user_store.CLIENT_TABS[k] for k in tabs()] + (["API load"] if api_allowed() else [])
         out["customers"] = list(session.get("tal_customers") or [])
     if _uid():
         try:
@@ -55,7 +55,7 @@ def me():
             out.update(account=True, display_name=u.get("DisplayName") or "", email=u.get("Email") or "",
                        last_login=u.get("LastLoginAt"), user=u["UserName"], role=u["RoleName"])
             if u["RoleName"] == "client":
-                out["pages"] = [user_store.CLIENT_TABS[k] for k in u.get("AllowedTabs") or []]
+                out["pages"] = [user_store.CLIENT_ACCESS[k] for k in u.get("AllowedTabs") or []]
                 out["customers"] = u.get("Customers") or []
     if not out["account"]:
         out["note"] = ("This sign-in uses a shared password from config.local.ini on the server, not a personal "

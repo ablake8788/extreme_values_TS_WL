@@ -49,25 +49,27 @@ CLIENT_BLOCKED = (
     "/api/converter/",                      # TS / WL Utility: file converter, save to history database
     "/api/wl/inspect", "/api/wl/export/",   # WL Utility: check an export, download its readings
     "/api/wl/use_converted",
-    "/api/source/",                         # Live system (ScyllaDB / InfluxDB)
+    "/api/source/",                         # Live system (ScyllaDB / InfluxDB); not the API, see CLIENT_ALLOWED
     "/api/due-diligence", "/api/evaluation",  # reports on the app itself
     "/api/history/cost-results/refresh",    # database upkeep (ta.CostResult)
     "/api/ai-report/open-folder",           # opens a folder on the server
     "/static/build_info.json",              # build information
     "/api/security/",                       # Security tab: users and roles
 )
+# Exceptions to the list above. API (JSON): routes/source.py gives a client only the sites of their customers.
+CLIENT_ALLOWED = ("/api/source/api/",)
 # The tab pages a client can be given (user_store.CLIENT_TABS) and what each one needs on the server.
 # A client without a page gets 403 for its paths (and the tab is hidden).
 PAGE_PATHS = {
-    "analysis": ("/api/upload",),                                        # TS Analysis: upload a file
-    "wl_analysis": ("/api/wl/upload",),                                  # WL Analysis: upload a water leak file
+    "analysis": ("/api/upload", "/api/source/api/load/ts"),              # TS Analysis: upload a file, API
+    "wl_analysis": ("/api/wl/upload", "/api/source/api/load/wl"),        # WL Analysis: water leak file, API
     "summary": ("/api/summary/", "/api/history/summary-chart"),          # Analytics Summary
 }
 USER_RECHECK_SECONDS = 300   # a database user who is disabled or changed is signed out / updated within 5 minutes
 # Page side: what a client does not see (the same parts as CLIENT_BLOCKED).
 CLIENT_HIDDEN = ", ".join([
     '#talTabs [data-tab="utility"]', '#talTabs [data-tab="wl_utility"]', "#utilityPanel", "#wlUtilityPanel",
-    ".source-toggle", "#liveSource",
+    ".source-live", "#liveSource",
     "#dueDiligencePanel", "#evaluationPanel",
     '[data-su="costfill"]', 'label.su-check:has([data-su="costall"])', '[data-su="costmsg"]',
     '[data-act="folder"]',
@@ -148,6 +150,12 @@ def tabs() -> list[str]:
     return [k for k in CLIENT_TABS if k in have] if isinstance(have, list) and have else list(CLIENT_TABS)
 
 
+def api_allowed() -> bool:
+    """May the signed-in client load from the API ("API load" on the Security tab)? No list saved = everything."""
+    have = session.get("tal_tabs")
+    return "api" in have if isinstance(have, list) and have else True
+
+
 def client_scope():
     """None = no limit on the data (admins, local mode). For a client: {"customers": [...], "user": name} -
     they see the runs and summaries of these customers (ta.AppUserCustomer) and the ones they saved themselves.
@@ -160,6 +168,14 @@ def client_scope():
     custs = session.get("tal_customers")
     return {"customers": [str(c) for c in custs] if isinstance(custs, list) else [],
             "user": session.get("tal_user") or ""}
+
+
+def customer_allowed(scope, customer) -> bool:
+    """Is this customer one of the client's? (None = no limit.) No customer name = no."""
+    if scope is None:
+        return True
+    cust = str(customer or "").strip().lower()
+    return bool(cust) and cust in {c.strip().lower() for c in scope["customers"]}
 
 
 def scope_allows(scope, customer, saved_by) -> bool:
@@ -271,7 +287,9 @@ def _user_still_ok() -> bool:
 
 def _client_blocked() -> bool:
     path = request.path
-    if any(path == p.rstrip("/") or path.startswith(p) for p in CLIENT_BLOCKED):
+    if path.startswith("/api/source/api/") and not api_allowed():
+        return True
+    if not path.startswith(CLIENT_ALLOWED) and any(path == p.rstrip("/") or path.startswith(p) for p in CLIENT_BLOCKED):
         return True
     if path == "/wl" and request.args.get("view") == "utility":         # WL Utility page
         return True
@@ -321,6 +339,8 @@ def _client_snippet() -> bytes:
     import json
     from .services.user_store import CLIENT_TABS
     hidden = [CLIENT_HIDDEN] + [f'#talTabs [data-tab="{k}"]' for k in CLIENT_TABS if k not in tabs()]
+    if not api_allowed():                                               # only "Upload file" is left: no choice to show
+        hidden += [".source-toggle", "#apiSource"]
     return ("<style>" + ", ".join(hidden) + " { display: none !important; }</style>"
             f"<script>window.TAL_ROLE = 'client'; window.TAL_TABS = {json.dumps(tabs())};</script>").encode("utf-8")
 
