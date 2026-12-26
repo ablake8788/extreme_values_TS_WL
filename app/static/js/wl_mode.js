@@ -52,6 +52,7 @@
         `in ${fmtN(wl.sensor_groups)} sensor group(s), ${day(wl.first)} to ${day(wl.last)}` +
         (wl.open_incidents ? `, ${fmtN(wl.open_incidents)} still open at export` : '') +
         ` -> ${fmtN(wl.readings)} readings (one per sensor per ${wl.step}).` +
+        (wl.step_asked ? ` One reading per ${wl.step_asked} would be too many for this file, so the time step was changed to ${wl.step}.` : '') +
         (wl.skipped_rows ? ` ${fmtN(wl.skipped_rows)} row(s) without a valid start time skipped.` : '')));
     }
   }

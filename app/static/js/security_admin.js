@@ -326,7 +326,7 @@
     const p = new URLSearchParams();
     const add = (k, id) => { const v = aq(id).value.trim(); if (v) p.set(k, v); };
     add('from', '#seAFrom'); add('to', '#seATo'); add('user', '#seAUser'); add('action', '#seAAction'); add('q', '#seAText');
-    p.set('limit', '1000');
+    p.set('limit', '5000');
     return p;
   }
   function result(code) {
@@ -360,8 +360,12 @@
       const res = await fetch('/api/security/activity?' + actParams().toString());
       const d = await res.json().catch(() => ({}));
       const sel = aq('#seAAction');
-      if (d.actions && sel.options.length <= 1) {
-        sel.innerHTML = '<option value="">All actions</option>' + d.actions.map((a) => `<option>${esc(a)}</option>`).join('');
+      if (d.actions) {                                 // each action with its entries for these dates, user and text
+        const keep = sel.value, c = d.action_counts;
+        const label = (name, n) => esc(name) + (c ? ` (${Number(n || 0).toLocaleString()})` : '');
+        sel.innerHTML = `<option value="">${label('All actions', c && Object.values(c).reduce((x, y) => x + y, 0))}</option>` +
+          d.actions.map((a) => `<option value="${esc(a)}">${label(a, c && c[a])}</option>`).join('');
+        if (d.actions.includes(keep)) sel.value = keep;
       }
       const us = aq('#seAUser');
       if (d.users) {                                   // keep the choice, add new names
@@ -371,7 +375,7 @@
       }
       if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
       const rows = d.rows || [];
-      m.textContent = rows.length ? `${rows.length.toLocaleString()} entr${rows.length === 1 ? 'y' : 'ies'}${rows.length >= 1000 ? ' (the newest 1,000 - narrow the filters or download the CSV)' : ''}.` : 'No activity for these filters.';
+      m.textContent = rows.length ? `${rows.length.toLocaleString()} entr${rows.length === 1 ? 'y' : 'ies'}${rows.length >= 5000 ? ' (the newest 5,000 - narrow the dates or filters to see older ones)' : ''}.` : 'No activity for these filters.';
       box.innerHTML = rows.length ? `<div class="se-actwrap"><table class="se-act"><thead><tr><th>Time</th><th>User</th><th>Action</th>
         <th>Site / customer</th><th>File / report</th><th>Run</th><th>Result</th><th>Detail</th><th>IP</th></tr></thead><tbody>
         ${rows.map((r) => `<tr>
@@ -393,7 +397,7 @@
   function draw(users) {
     const box = q('[data-se=list]');
     if (!users.length) { box.innerHTML = '<p class="se-intro">No users yet - add the first one above.</p>'; return; }
-    box.innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>User name</th><th>Name / email</th><th>Role</th>
+    box.innerHTML = `<div style="overflow-x:auto"><table data-pager-keep="users"><thead><tr><th>User name</th><th>Name / email</th><th>Role</th>
       <th>Pages and customers (clients)</th><th>Status</th><th>Last sign-in (UTC)</th><th></th></tr></thead><tbody>
       ${users.map((u) => `<tr data-id="${u.AppUserId}" class="${u.IsActive ? '' : 'off'}">
         <td><b>${esc(u.UserName)}</b>${u.MustChangePassword ? '<span class="se-temp" title="Set by an admin - the user must choose their own password at the next sign-in">temporary password</span>' : ''}<span class="se-changed" title="${esc(u.UpdatedBy || u.CreatedBy || '')}">changed ${esc(u.UpdatedAt || u.CreatedAt || '')}</span></td>

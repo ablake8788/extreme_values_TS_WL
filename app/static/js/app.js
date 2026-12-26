@@ -280,7 +280,7 @@ function renderSensorPanel(large, viewSummary) {
       ${spNum(vs.extreme_periods)} extreme, ${spNum(vs.persistent_periods)} persistent) - pick another sensor to see its readings.</p>
     <details data-sp="all" ${spOpen ? 'open' : ''}>
       <summary>All sensors - click a row to show that sensor</summary>
-      <div class="sp-wrap"><table>
+      <div class="sp-wrap"><table data-pager-keep="sensors">
         <thead><tr>${SP_COLUMNS.map(([key, name]) => `<th data-key="${key}">${name}${spSort.key === key ? (spSort.dir > 0 ? ' &#9650;' : ' &#9660;') : ''}</th>`).join('')}</tr></thead>
         <tbody>${list.map((x) => `<tr data-k="${x.index}" class="${x.index === k ? 'sp-current' : ''}">${SP_COLUMNS.map(([key]) =>
           `<td>${key === 'index' ? x.index + 1 : (typeof x[key] === 'number' ? spNum(x[key]) : spEsc(x[key]))}</td>`).join('')}</tr>`).join('')}</tbody>

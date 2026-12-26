@@ -16,7 +16,7 @@
   if (window.__dataListingLoaded) return;
   window.__dataListingLoaded = true;
 
-  const PAGE_SIZES = [50, 100, 250, 500];
+  const PAGE_SIZES = [20, 50, 100, 200, 500];
   const EXTREME_STATES = new Set(['Extreme triggered', 'Extreme/elevated', 'Persistent', 'Confirmed/Materialized Shift']);
   const CAT_ICONS = { day: '\u2600', night: '\u263E' };
 
@@ -118,7 +118,7 @@
         <div class="dl-group"><button data-dl="csv" title="Save the filtered rows as an Excel file">Export filtered (Excel)</button>
           <button data-dl="email" title="Email the filtered rows as an Excel file">Email</button></div>
       </div>
-      <div class="dl-wrap"><table><thead data-dl="head"></thead><tbody data-dl="body"></tbody></table></div>
+      <div class="dl-wrap"><table data-pager="off"><thead data-dl="head"></thead><tbody data-dl="body"></tbody></table></div>
       <div class="dl-foot"><span data-dl="count"></span>
         <span>Click a row to show it on the chart. <button class="dl-link" data-dl="orig">Show original table</button></span></div>`;
 

@@ -307,7 +307,7 @@
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
       showColumns(kind, d, f.name);
-      msg('upmsg', `${esc(f.name)}: ${num(d.row_count)} rows. Choose the columns, then <b>Add to report</b>.`, 'ok');
+      msg('upmsg', `${esc(f.name)}: ${num(d.row_count)} rows. ${d.wl && d.wl.step_asked ? `One reading per ${esc(d.wl.step)} (one per ${esc(d.wl.step_asked)} would be too many). ` : ''}Choose the columns, then <b>Add to report</b>.`, 'ok');
     } catch (e) { msg('upmsg', `Upload failed: ${esc(e.message || e)}`, 'error'); }
   }
   function showColumns(kind, d, name) {
@@ -390,7 +390,7 @@
   function drawRuns() {
     const box = q('[data-su=runs]');
     if (!runs.length) { box.innerHTML = ''; included(); return; }
-    box.innerHTML = `<div class="su-scroll"><table><thead><tr><th></th><th>Kind</th><th>Saved</th><th>Customer</th><th>Site</th>
+    box.innerHTML = `<div class="su-scroll"><table data-pager-keep="summary-runs"><thead><tr><th></th><th>Kind</th><th>Saved</th><th>Customer</th><th>Site</th>
         <th>Sensor</th><th>Network Id</th><th>Value</th><th class="num">Readings</th><th>Data from</th><th>Data to</th></tr></thead><tbody>
         ${runs.map((r) => `<tr><td><input type="checkbox" data-run="${r.AnalysisRunId}" ${picked.has(r.AnalysisRunId) ? 'checked' : ''}></td>
           <td><span class="su-kind ${r.kind}">${r.kind.toUpperCase()}</span></td><td>${esc(r.RunAt || '')}</td>

@@ -120,3 +120,37 @@ def test_reset_needs_admin_and_confirmation_and_is_logged(monkeypatch, got):
     assert r.status_code == 200 and r.get_json()["removed"] == 5
     e = [x for x in got if x["Action"] == "Reset activity log"][-1]
     assert e["UserName"] == "Alex" and "5 entries removed" in e["Detail"]
+
+
+def test_action_list_has_the_row_counts(monkeypatch, got):
+    from app.services import history_reader as hr
+    seen = []
+
+    def q(sql, *p):
+        assert sql.count("?") == len(p)
+        seen.append((sql, p))
+        if "GROUP BY Action" in sql:
+            return [{"Action": "Sign in", "N": 1234}, {"Action": "An old action", "N": 2}]
+        return []
+    monkeypatch.setattr(hr, "_query", q)
+    c = server(monkeypatch)
+    login(c, "Alex", "s3cret-pass")
+    d = c.get("/api/security/activity?from=2026-12-01&user=Alex1&action=Sign%20in&q=Store").get_json()
+    assert d["action_counts"] == {"Sign in": 1234, "An old action": 2}
+    assert {"Sign in", "An old action"} <= set(d["actions"])
+    sql, p = next(x for x in seen if "GROUP BY Action" in x[0])
+    assert "Alex1" in p and "%Store%" in p and "Sign in" not in p       # every action is counted, whichever is chosen
+
+
+def test_action_list_works_without_the_counts(monkeypatch, got):
+    from app.services import history_reader as hr
+
+    def q(sql, *p):
+        if "GROUP BY Action" in sql:
+            raise RuntimeError("timeout")
+        return []
+    monkeypatch.setattr(hr, "_query", q)
+    c = server(monkeypatch)
+    login(c, "Alex", "s3cret-pass")
+    r = c.get("/api/security/activity")
+    assert r.status_code == 200 and r.get_json()["action_counts"] is None and "Sign in" in r.get_json()["actions"]

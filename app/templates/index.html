@@ -50,6 +50,10 @@
     <div id="apiSource" style="display:none">
       <p class="api-way"><b>From a JSON file</b> <span class="muted-inline">- the API's answer saved in a folder</span></p>
       <div class="row">
+        {% if wl %}<label for="apiStep" style="display:inline-flex;align-items:center;gap:8px;margin:0;white-space:nowrap">Time step
+        <select id="apiStep" style="width:auto;min-width:110px" title="One reading per sensor per hour, day or week, for a JSON file and for the API address">{% for s in wl_steps %}
+          <option value="{{ s }}"{% if s == wl_step %} selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
+        </select></label>{% endif %}
         <input type="file" id="apiFile" accept=".json" aria-label="JSON file">
         <button id="apiFileBtn">Load JSON file</button>
       </div>
@@ -59,9 +63,6 @@
         <div><label for="apiSite">Site</label><select id="apiSite"><option value="">Loading…</option></select></div>
         <div><label for="apiFrom">From</label><input type="date" id="apiFrom"></div>
         <div><label for="apiTo">To (included)</label><input type="date" id="apiTo"></div>
-        {% if wl %}<div><label for="apiStep">Time step</label><select id="apiStep">{% for s in wl_steps %}
-          <option value="{{ s }}"{% if s == wl_step %} selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
-        </select></div>{% endif %}
       </div>
       <div class="row"><button id="apiLoadBtn" data-kind="{% if wl %}wl{% else %}ts{% endif %}">Load from API</button></div>
       <p id="apiStatus" class="muted" role="status"></p>
@@ -186,6 +187,7 @@
 </main>
 <footer>Extreme &amp; Change Analytics Lab &middot; Implements the Consolidated Standardized Time-Series Analytics Framework.
   <div class="ti-copy">&copy; 2026 Titanium Analytics. Copyright protected. All rights reserved.</div></footer>
+<script src="{{ asset('js/pager.js') }}"></script>
 <script src="{{ asset('js/busy.js') }}"></script>
 <script src="{{ asset('js/email.js') }}"></script>
 {% if wl %}<script src="{{ asset('js/wl_mode.js') }}"></script>

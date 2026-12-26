@@ -269,3 +269,31 @@ def test_history_costs_for_saved_runs(monkeypatch):
     c = create_app().test_client()
     resp = c.post("/api/history/runs/6/costs", json={"format": "both"})
     assert resp.status_code == 200 and {x["kind"] for x in resp.get_json()["reports"]} == {"docx", "xlsx"}
+
+
+def _big(sensors, days):
+    t0 = pd.Timestamp("2025-01-01 08:00")
+    return pd.DataFrame([{"Location": "Tower", "Status - Sensor Groups": f"G{i % 40}", "Status - Sensors": f"s{i}: false",
+                          "Incident - Start": t0 + pd.Timedelta(days=i % days), "Incident - End": t0 + pd.Timedelta(days=i % days, hours=2)}
+                         for i in range(sensors)])
+
+
+def test_too_many_readings_uses_the_next_longer_step(tmp_path):
+    src = tmp_path / "big.csv"
+    _big(1796, 565).to_csv(src, index=False)
+    info = wl.convert_file(src, tmp_path / "out.csv", "day")          # 1,796 x 565 = 1,014,740 with days
+    assert (info["step"], info["step_asked"]) == ("week", "day")
+    assert info["readings"] <= wl.MAX_ROWS and info["sensors"] == 1796
+    assert info["leak_minutes"] == 1796 * 120                          # no leak time is lost
+    assert wl.convert_file(src, tmp_path / "out.csv", "hour")["step"] == "week"
+    small = tmp_path / "small.csv"
+    _big(20, 30).to_csv(small, index=False)
+    assert "step_asked" not in wl.convert_file(small, tmp_path / "out.csv", "day")
+
+
+def test_too_many_even_with_weeks_says_what_to_do(tmp_path, monkeypatch):
+    monkeypatch.setattr(wl, "MAX_ROWS", 100)
+    src = tmp_path / "big.csv"
+    _big(50, 60).to_csv(src, index=False)
+    with pytest.raises(wl.DataLoadError, match="fewer sensors or a shorter period"):
+        wl.convert_file(src, tmp_path / "out.csv", "day")

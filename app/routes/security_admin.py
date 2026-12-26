@@ -116,7 +116,13 @@ def activity():
         users = activity_log.user_names()
     except Exception:                                   # noqa: BLE001 - the list is a convenience only
         users = sorted({r.get("UserName") for r in rows if r.get("UserName")})
-    return jsonify({"rows": rows, "actions": activity_log.action_names(), "users": users})
+    a = request.args
+    try:                                                # entries per action, for the Action list
+        counts = activity_log.action_counts(a.get("from"), a.get("to"), a.get("user"), a.get("q"))
+    except Exception:                                   # noqa: BLE001 - the list works without the counts
+        counts = None
+    names = sorted(set(activity_log.action_names()) | set(counts or {}))
+    return jsonify({"rows": rows, "actions": names, "action_counts": counts, "users": users})
 
 
 ACTIVITY_COLUMNS = [("At", "Time (local)"), ("UserName", "User"), ("RoleName", "Role"), ("Action", "Action"),

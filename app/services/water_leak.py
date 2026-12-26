@@ -38,6 +38,11 @@ STEPS = {"hour": ("h", 60.0), "day": ("D", 1440.0), "week": ("W-SUN", 10080.0)}
 DEFAULT_STEP = "day"
 MAX_ROWS = 600_000          # sensors x steps; more is too slow for the page (choose a longer step)
 
+
+class TooManyReadings(DataLoadError):
+    """Sensors x time steps is over MAX_ROWS with this time step."""
+
+
 VALUE_COLUMNS = ["Leak minutes", "Leak incidents", "Longest leak (min)", "Open leaks"]
 DEFAULT_VALUE = "Leak minutes"
 TIME_COLUMN = "DateTime"
@@ -152,9 +157,11 @@ def to_readings(inc: pd.DataFrame, step: str = DEFAULT_STEP) -> pd.DataFrame:
     grid = pd.date_range(first, last, freq=("7D" if step == "week" else freq))
     n_steps, n_sens = len(grid), len(sensors)
     if n_steps * n_sens > MAX_ROWS:
-        raise DataLoadError(
-            f"{n_sens:,} sensors x {n_steps:,} time steps = {n_steps * n_sens:,} readings: too many. "
-            "Choose a longer time step (day or week).")
+        longer = list(STEPS)[list(STEPS).index(step) + 1:]
+        raise TooManyReadings(
+            f"{n_sens:,} sensors x {n_steps:,} time steps = {n_steps * n_sens:,} readings: too many "
+            f"(at most {MAX_ROWS:,}). " + (f"Choose a longer time step ({' or '.join(longer)})." if longer
+                                           else "Use a file with fewer sensors or a shorter period."))
     pos = {n: k for k, n in enumerate(sensors["Sensor name"])}
     minutes = np.zeros((n_sens, n_steps))
     count = np.zeros((n_sens, n_steps), dtype=int)
@@ -188,9 +195,21 @@ def to_readings(inc: pd.DataFrame, step: str = DEFAULT_STEP) -> pd.DataFrame:
 
 def convert_file(src, dest, step: str = DEFAULT_STEP) -> dict:
     """Reads the incident file `src`, writes the readings to `dest` (.csv) and returns
-    what the page shows about it."""
+    what the page shows about it. A time step that gives too many readings is changed to the next
+    longer one that fits (info["step_asked"] = the one asked for)."""
     inc, info = read_incidents(src)
-    readings = to_readings(inc, step)
+    asked = step
+    while True:
+        try:
+            readings = to_readings(inc, step)
+            break
+        except TooManyReadings:
+            longer = list(STEPS)[list(STEPS).index(step) + 1:]
+            if not longer:
+                raise
+            step = longer[0]
+    if step != asked:
+        info["step_asked"] = asked
     Path(dest).parent.mkdir(parents=True, exist_ok=True)
     readings.to_csv(dest, index=False, date_format="%Y-%m-%d %H:%M:%S")
     info.update({"step": step, "readings": int(len(readings)),

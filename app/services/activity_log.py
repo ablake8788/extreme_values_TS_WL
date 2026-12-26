@@ -357,5 +357,21 @@ def read(start=None, end=None, user=None, action=None, text=None, limit: int = 5
     return out
 
 
+def action_counts(start=None, end=None, user=None, text=None) -> dict[str, int]:
+    """Entries per action for the same dates, user and search text as read() - all of them, not only the rows shown."""
+    from app.services import history_reader as hr
+    a, b = hr._utc_bounds(hr._day(start), hr._day(end))
+    u = user.strip() if user and str(user).strip() else None
+    t = f"%{text.strip()}%" if text and str(text).strip() else None
+    rows = hr._query(
+        "SELECT Action, COUNT(*) AS N FROM ta.vw_ActivityLog "
+        "WHERE (? IS NULL OR AtUtc >= ?) AND (? IS NULL OR AtUtc < ?) AND (? IS NULL OR UserName = ?) "
+        "  AND (? IS NULL OR SiteName LIKE ? OR Customer LIKE ? OR FileName LIKE ? OR ReportName LIKE ? OR Detail LIKE ? "
+        "       OR SensorName LIKE ?) "
+        "GROUP BY Action",
+        a, a, b, b, u, u, t, t, t, t, t, t, t)
+    return {str(r["Action"]): int(r["N"] or 0) for r in rows if r.get("Action")}
+
+
 def action_names() -> list[str]:
     return sorted({"Sign in failed", *(a for _, _, a, _ in ACTIONS)})
