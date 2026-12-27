@@ -297,3 +297,24 @@ def test_too_many_even_with_weeks_says_what_to_do(tmp_path, monkeypatch):
     _big(50, 60).to_csv(src, index=False)
     with pytest.raises(wl.DataLoadError, match="fewer sensors or a shorter period"):
         wl.convert_file(src, tmp_path / "out.csv", "day")
+
+
+def test_more_than_500_sensors_are_still_analysed_one_by_one(tmp_path):
+    from app.services import data_loader as dl
+    src, out = tmp_path / "big.csv", tmp_path / "out.csv"
+    _big(1796, 565).to_csv(src, index=False)
+    wl.convert_file(src, out, "day")
+    df = dl.read_table(str(out))
+    assert dl.group_columns(df)[-2:] == ["Sensor group", "Sensor name"]
+    _, v = dl.extract_series(df, wl.TIME_COLUMN, "Leak minutes", filters={"Sensor group": "G0", "Sensor name": dl.ALL})
+    assert len(set(dl.last_series_groups())) == 45                      # 1,796 sensors in 40 groups: never one mixed series
+
+
+def test_same_sensor_name_in_two_buildings_is_two_sensors(tmp_path):
+    src, out = tmp_path / "two.csv", tmp_path / "out.csv"
+    pd.DataFrame([{"Location": b, "Status - Sensor Groups": "Floor 1", "Status - Sensors": "101-bath: false",
+                   "Incident - Start": "2025-01-01 08:00", "Incident - End": f"2025-01-01 {e}:00"}
+                  for b, e in (("Tower A", "09"), ("Tower B", "11"))]).to_csv(src, index=False)
+    info = wl.convert_file(src, out, "day")
+    r = pd.read_csv(out)
+    assert info["sensors"] == 2 and dict(zip(r["Site"], r["Leak minutes"])) == {"Tower A": 60, "Tower B": 180}

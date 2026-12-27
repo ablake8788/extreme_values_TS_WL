@@ -135,7 +135,7 @@ def read_incidents(path) -> tuple[pd.DataFrame, dict]:
                          "open": bool(is_open or triggered)})
     inc = pd.DataFrame(rows)
     info = {"incidents": int(ok.sum()), "skipped_rows": skipped, "sensor_incidents": len(inc),
-            "sensors": int(inc["Sensor name"].nunique()), "sensor_groups": int(inc["Sensor group"].nunique()),
+            "sensors": len(inc.drop_duplicates(["Customer", "Site", "Sensor name"])), "sensor_groups": int(inc["Sensor group"].nunique()),
             "sites": int(inc["Site"].nunique()), "open_incidents": int(inc["open"].sum()),
             "first": str(inc["start"].min()), "last": str(last_time)}
     return inc, info
@@ -147,7 +147,9 @@ def to_readings(inc: pd.DataFrame, step: str = DEFAULT_STEP) -> pd.DataFrame:
         raise DataLoadError(f"Unknown time step '{step}' (hour, day or week).")
     freq, step_min = STEPS[step]
     keys = ["Customer", "Address", "Site", "Sensor group", "Sensor name"]
-    sensors = inc[keys].drop_duplicates("Sensor name").reset_index(drop=True)
+    # one series per sensor of a site: the same sensor name in two buildings is two sensors
+    ident = ["Customer", "Site", "Sensor name"]
+    sensors = inc[keys].drop_duplicates(ident).reset_index(drop=True)
 
     def floor(t):
         return t.to_period(freq).start_time if step == "week" else t.floor(freq)
@@ -162,14 +164,14 @@ def to_readings(inc: pd.DataFrame, step: str = DEFAULT_STEP) -> pd.DataFrame:
             f"{n_sens:,} sensors x {n_steps:,} time steps = {n_steps * n_sens:,} readings: too many "
             f"(at most {MAX_ROWS:,}). " + (f"Choose a longer time step ({' or '.join(longer)})." if longer
                                            else "Use a file with fewer sensors or a shorter period."))
-    pos = {n: k for k, n in enumerate(sensors["Sensor name"])}
+    pos = {n: k for k, n in enumerate(sensors[ident].itertuples(index=False, name=None))}
     minutes = np.zeros((n_sens, n_steps))
     count = np.zeros((n_sens, n_steps), dtype=int)
     longest = np.zeros((n_sens, n_steps))
     opened = np.zeros((n_sens, n_steps), dtype=int)
     t0 = grid[0]
     for r in inc.itertuples(index=False):
-        k = pos[r[4]]                                       # Sensor name
+        k = pos[(r[0], r[2], r[4])]                         # Customer, Site, Sensor name
         a = (r.start - t0).total_seconds() / 60.0
         b = (r.end - t0).total_seconds() / 60.0
         j0 = int(a // step_min)

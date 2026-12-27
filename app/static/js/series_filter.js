@@ -25,6 +25,12 @@
   let groups = [], combos = [], choice = {}, box = null, lastKey = '';
   const opts = [];                                 // the options of each list: [{v, text}]
   const norm = (col) => String(col).toLowerCase().replace(/[^a-z0-9]/g, '');
+  // wide to narrow, whatever the order of the columns in the file (equal ranks keep the file's order)
+  const RANK = { customer: 0, customername: 0, site: 1, sitename: 1, location: 1, address: 1, networkid: 2, sensorcategory: 3,
+    sensorlocation: 3, sensorgroup: 4, sensorname: 5, sensorid: 6 };
+  const rank = (col) => (norm(col) in RANK ? RANK[norm(col)] : 3);
+  window.TAL_wideToNarrow = (list, name) => list.map((x, i) => [x, i])
+    .sort((a, b) => rank(name(a[0])) - rank(name(b[0])) || a[1] - b[1]).map((x) => x[0]);
   const isId = (col) => norm(col) === 'sensorid';
   // only Site / SensorCategory go in report titles; Customer, Address, Sensor location, IDs only narrow the choice
   const isName = (col) => ['site', 'sitename', 'sensorcategory', 'sensorname', 'sensorgroup'].includes(norm(col));
@@ -57,12 +63,28 @@
   function matching(i) {
     return combos.filter((c) => groups.slice(0, i).every((g) => passes(choice[g.column], c.values[g.column])));
   }
-  // rows matching the choices of every OTHER list: each list offers what fits the rest, so any list
-  // can be changed at any time (a list is greyed out only when the whole file has one value in it)
-  function facet(i) {
-    return combos.filter((c) => groups.every((g, j) => j === i || passes(choice[g.column], c.values[g.column])));
-  }
+  // The lists go from wide to narrow (Site > Network Id > Sensor location > SensorID, Sensor group >
+  // Sensor name). A list offers what fits the lists BEFORE it, so a wider choice narrows the ones after
+  // it; choosing a sensor never changes or shortens the site, network, location or group list.
   const inFile = (col) => new Set(combos.map((c) => c.values[col])).size;
+
+  // the values list i offers, with their rows; its choice is kept as far as it fits the wider lists
+  function settle(g, i) {
+    const avail = matching(i), rows = new Map();
+    avail.forEach((c) => rows.set(c.values[g.column], (rows.get(c.values[g.column]) || 0) + c.count));
+    const total = avail.reduce((n, c) => n + c.count, 0);
+    const vals = [...rows.keys()];
+    const many = inFile(g.column) > 1;
+    if (many) vals.unshift(ALL);                                   // "All sites", always there to go back to
+    if (Array.isArray(choice[g.column])) {                       // ticked values that do not fit a wider list drop out
+      const left = choice[g.column].filter((v) => rows.has(v));
+      choice[g.column] = left.length > 1 ? left : (left[0] || vals[0]);
+    } else if (choice[g.column] === ALL ? !many : !rows.has(choice[g.column])) choice[g.column] = vals[0];      // several: All first
+    const count = (v) => (v === ALL ? total : rows.get(v) || 0);
+    const label = (v) => (v === ALL ? allLabel(g.column) : v);
+    opts[i] = vals.map((v) => ({ v, text: `${label(v)} (${count(v).toLocaleString()} rows)` }));
+    return { many, count };
+  }
 
   function render() {
     addStyle();
@@ -72,24 +94,20 @@
     const sites = groups[0] ? groups[0].values.length : 0;
     const manyCombos = combos.length > 1;
     b.hidden = false;
+    const lists = groups.map((g, i) => settle(g, i));
+    const hit = matching(groups.length);
     b.innerHTML = `
       <div class="group-title" style="margin-top:6px">Site and sensor</div>
       <div class="controls" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">${groups.map((g, i) => {
-        const avail = facet(i);
-        const vals = [...new Map(avail.map((c) => [c.values[g.column], 0])).keys()];
-        const many = inFile(g.column) > 1;
-        if (many) vals.unshift(ALL);                                   // "All sites", always there to go back to
-        if (Array.isArray(choice[g.column])) {                       // ticked values no longer available drop out
-          const left = choice[g.column].filter((v) => vals.includes(v));
-          choice[g.column] = left.length > 1 ? left : (left[0] || vals[0]);
-        } else if (!vals.includes(choice[g.column])) choice[g.column] = vals[0];      // several: All sites first
-        const count = (v) => avail.filter((c) => v === ALL || c.values[g.column] === v).reduce((n, c) => n + c.count, 0);
-        const label = (v) => (v === ALL ? allLabel(g.column) : v);
-        opts[i] = vals.map((v) => ({ v, text: `${label(v)} (${count(v).toLocaleString()} rows)` }));
+        const { many, count } = lists[i];
         const want = choice[g.column];
-        const now = several(want)
+        let now = several(want)
           ? { text: `${want.length} ticked: ${want.join(', ')} (${want.reduce((n, v) => n + count(v), 0).toLocaleString()} rows)` }
           : opts[i].find((o) => o.v === want);
+        if (isAll(want) && many && hit.length) {                     // All, but the other lists leave one value: name it
+          const left = [...new Set(hit.map((c) => c.values[g.column]))];
+          if (left.length === 1) now = { text: `${allLabel(g.column)}: ${left[0]}` };
+        }
         const off = !many;
         return `<div><label for="sf_${i}">${esc(g.column)}</label>
           <div class="sf-combo${several(want) ? ' multi' : ''}" data-i="${i}" data-col="${esc(g.column)}" title="${esc(several(want) ? want.join('\n') : '')}">
@@ -100,8 +118,8 @@
           </div></div>`;
       }).join('')}</div>
       <p class="muted" style="margin-top:-8px">${groups.some((g) => inFile(g.column) > 1 && !isAll(choice[g.column]))
-        ? '<button type="button" class="secondary" data-sf="reset" style="padding:3px 10px;margin-right:8px">Show all</button>' : ''}${!manyCombos ? 'Every row of this file belongs to this site and sensor.'
-        : groups.some((g) => inFile(g.column) > 1 && (isAll(choice[g.column]) || several(choice[g.column])))
+        ? '<button type="button" class="secondary" data-sf="reset" style="padding:3px 10px;margin-right:8px">Show all</button>' : ''}${manyCombos ? `<b>Chosen: ${hit.length.toLocaleString()} of ${combos.length.toLocaleString()} site / sensor combinations, ${hit.reduce((n, c) => n + c.count, 0).toLocaleString()} rows.</b> ` : ''}${!manyCombos ? 'Every row of this file belongs to this site and sensor.'
+        : hit.length > 1
           ? 'Several chosen: each site / sensor is analyzed on its own (its own limits and extremes) and the results are shown together. Save to history saves one run per sensor.'
           : `This file holds ${combos.length} site / sensor combinations${sites > 1 ? ` across ${sites} sites` : ''} - tick one or several, or All to see them together.`}</p>`;
     b.querySelectorAll('.sf-combo').forEach(wire);
@@ -142,7 +160,7 @@
         ? shown.map((o, k) => `<li role="option" data-k="${k}" class="${k === on ? 'on' : ''}${ticked(o.v) ? ' now' : ''}${o.v === ALL ? ' all' : ''}">` +
           `<input type="checkbox" tabindex="-1" ${ticked(o.v) ? 'checked' : ''}> ${esc(o.text)}</li>`).join('')
         : '<li class="none">No match</li>') +
-        '<li class="sf-done"><button type="button" data-done>Done</button><span>tick one or several - the other lists follow</span></li>';
+        '<li class="sf-done"><button type="button" data-done>Done</button><span>tick one or several - the lists after this one follow</span></li>';
       list.hidden = false;
       input.setAttribute('aria-expanded', 'true');
       const li = list.querySelector('li.on');
@@ -232,7 +250,7 @@
       const res = await fetch(`/api/groups?token=${encodeURIComponent(t)}&sheet=${encodeURIComponent(sheet)}`);
       const d = await res.json();
       if (!res.ok) throw new Error(d.error);
-      groups = d.groups || []; combos = d.group_combos || [];
+      groups = window.TAL_wideToNarrow(d.groups || [], (g) => g.column); combos = d.group_combos || [];
     } catch (e) {
       groups = []; combos = [];
     }

@@ -611,3 +611,11 @@ def test_ai_report_reads_the_outside_temperature():
     assert "outside_temperature" in report_ai.KEYS and "FACTS.outside_temperature" in report_ai.SYSTEM_PROMPT
     f2 = dict(f, outside_temperature=None)
     assert report_ai.write_report_text(f2, "").content["outside_temperature"] == []
+
+
+def test_more_than_50_sensor_ids_get_a_list_but_reading_ids_do_not():
+    import pandas as pd
+    n = 80
+    df = pd.DataFrame({"Site": ["A"] * n * 4, "SensorID": [f"S{i}" for i in range(n) for _ in range(4)], "V": range(n * 4)})
+    assert dl.group_columns(df) == ["Site", "SensorID"]
+    assert dl.group_columns(df.assign(SensorID=[f"R{i}" for i in range(n * 4)])) == ["Site"]

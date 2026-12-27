@@ -166,9 +166,10 @@ def build_docx(markdown: str, chart_png: bytes | None, heading: str = "") -> byt
             ncol = max(len(r) for r in rows)
             t = doc.add_table(rows=len(rows), cols=ncol)
             _borders(t)
-            for i, r in enumerate(rows):
+            for i, (r, row) in enumerate(zip(rows, list(t.rows))):      # row by row: t.cell(i, j) reads the whole table each time
+                cells = row.cells
                 for j in range(ncol):
-                    cell = t.cell(i, j)
+                    cell = cells[j]
                     cell.text = ""
                     p = cell.paragraphs[0]
                     p.paragraph_format.space_after = Pt(1)

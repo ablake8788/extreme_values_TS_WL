@@ -312,7 +312,7 @@
   }
   function showColumns(kind, d, name) {
     const cols = d.columns || [];
-    const groups = d.groups || [];
+    const groups = window.TAL_wideToNarrow ? window.TAL_wideToNarrow(d.groups || [], (g) => g.column) : d.groups || [];
     const tsGuess = cols.find((c) => /date|time/i.test(c)) || cols[0];
     const skip = new Set([tsGuess, ...groups.map((g) => g.column), 'Customer', 'Address', 'Network Id', 'SensorID']);
     const valGuess = kind === 'wl' ? 'Leak minutes' : (cols.filter((c) => !skip.has(c)).slice(-1)[0] || cols[0]);
@@ -330,8 +330,8 @@
       panel.querySelectorAll('[data-su-grp]').forEach((s) => M.enhance(s, { all: '__all__' }));
       M.enhance(q('[data-su=uval]'), { min: 1 });
     }
-    // linked lists: each list offers only the values that fit what is ticked in the others
-    // (ticking a site leaves that site's sensors in the sensor list)
+    // linked lists, wide to narrow as on the Analysis page: each list offers what fits the lists before it
+    // (ticking a site or group leaves its sensors in the sensor list; a sensor never changes the group)
     const combos = d.group_combos || [];
     const grpSels = [...panel.querySelectorAll('[data-su-grp]')];
     const ticked = (sel) => {
@@ -341,17 +341,19 @@
     function relink() {
       if (!combos.length) return;
       const want = grpSels.map(ticked);
+      let fit = combos;
       grpSels.forEach((sel, i) => {
         const col = sel.dataset.suGrp;
-        const fit = combos.filter((c) => grpSels.every((o, j) => j === i || !want[j] || want[j].includes(c.values[o.dataset.suGrp])));
         const counts = new Map();
         fit.forEach((c) => counts.set(c.values[col], (counts.get(c.values[col]) || 0) + c.count));
         const keep = (want[i] || []).filter((v) => counts.has(v));
+        if (keep.length) fit = fit.filter((c) => keep.includes(c.values[col]));
         sel.innerHTML = `<option value="__all__"${keep.length ? '' : ' selected'}>All</option>` +
           [...counts.keys()].map((v) => `<option value="${esc(v)}"${keep.includes(v) ? ' selected' : ''}>${esc(v)}</option>`).join('');
       });
     }
     grpSels.forEach((sel) => sel.addEventListener('change', relink));
+    relink();                                        // every value, also of long lists
     q('[data-su=addup]').onclick = () => {
       const filters = {};
       panel.querySelectorAll('[data-su-grp]').forEach((s) => {

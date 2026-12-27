@@ -80,3 +80,13 @@ def test_history_runs_several_sites_and_sensors(monkeypatch):
     assert "si.SiteName IN (?)" in seen["sql"] and list(seen["p"][4:6]) == ["S1", "AHU 1"]
     hr.list_runs(None, None)
     assert "SiteName IN" not in seen["sql"] and "ChannelName = ?" not in seen["sql"]
+
+
+def test_save_to_history_refuses_thousands_of_runs(tmp_path, monkeypatch):
+    from app.routes import api, history
+    n = 501
+    p = tmp_path / "many.csv"
+    pd.DataFrame({"Site": "A", "Sensor name": [f"s{i}" for i in range(n) for _ in range(2)], "V": 1.0}).to_csv(p, index=False)
+    monkeypatch.setattr(api, "_resolve_path", lambda t: p)
+    out, status = history._save_sensors({"token": "x", "filters": {"Site": "A", "Sensor name": dl.ALL}, "value_column": "V"})
+    assert status == 400 and "Choose a site or a sensor group first" in out["error"]

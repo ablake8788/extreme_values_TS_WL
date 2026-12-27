@@ -65,6 +65,9 @@ def save_analysis():
                                 "runs": runs, "status": runs[0]["status"], "errors": errors}})
 
 
+MAX_SAVE_SENSORS = 500            # runs saved by one click (the History list shows the newest 500)
+
+
 def _save_sensors(data: dict):
     """One value column: one run, or one run per sensor for "All" / several ticked. (payload, status)"""
     from app.routes import api
@@ -78,6 +81,9 @@ def _save_sensors(data: dict):
         df = dl.read_sheet(str(path), sheet) if sheet else dl.read_table(str(path))
         fixed = {k: dl.wanted_values(v) for k, v in filters.items() if dl.wanted_values(v)}
         combos = [c["values"] for c in dl.group_combos(df) if all(c["values"].get(k) in vals for k, vals in fixed.items())]
+        if len(combos) > MAX_SAVE_SENSORS:
+            return {"error": f"Not saved: {len(combos):,} sensors are chosen and Save to history makes one run per sensor "
+                             f"(at most {MAX_SAVE_SENSORS} at once). Choose a site or a sensor group first."}, 400
         if len(combos) > 1:
             runs, errors = [], []
             for combo in combos:

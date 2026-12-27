@@ -73,10 +73,13 @@ _MULTI_VALUE = "__value__"
 GROUP_NAMES = PRIMARY_NAMES + ("customer", "customername", "address", "sensorlocation", "location")
 ID_NAMES = ("sensorid", "readingid", "deviceid", "pointid", "recordid")
 MAX_GROUP_VALUES = 500
+# A longer list still names sensors when each value is on several readings (1,796 leak sensors with one
+# reading a week each). Without this the sensors of a group would be analyzed as one mixed series.
+MAX_REPEATED_VALUES = 20_000
 # ID columns that name a SENSOR or a network (the same ID on many readings) also get a step 2
 # dropdown (one ID, or All). A per-reading ID (almost every value different) stays shown only.
 PICK_ID_NAMES = ("sensorid", "networkid")
-MAX_ID_CHOICES = 50
+MAX_ID_CHOICES = 50          # a longer list only when nearly every ID is on several readings (_repeats)
 
 
 # An outside / outdoor temperature column: drawn in bright red on the charts of the other
@@ -106,7 +109,14 @@ def _sensor_id_column(df: pd.DataFrame, c) -> bool:
     vals = df[c].dropna().astype(str).str.strip()
     vals = vals[vals != ""]
     n = vals.nunique()
-    return 1 <= n <= MAX_ID_CHOICES and n * 2 <= len(vals)
+    return (1 <= n <= MAX_ID_CHOICES and n * 2 <= len(vals)) or _repeats(vals)
+
+
+def _repeats(vals: pd.Series) -> bool:
+    """A long list of values that name sensors: at least 9 in 10 of them are on several readings
+    (a file where one site has a new ID for every reading is not such a list)."""
+    counts = vals.value_counts()
+    return 0 < len(counts) <= MAX_REPEATED_VALUES and float((counts >= 2).mean()) >= 0.9
 
 
 _COLS_MEMO: dict = {}
@@ -139,9 +149,14 @@ def group_columns(df: pd.DataFrame) -> list:
 
 def _group_columns(df: pd.DataFrame) -> list:
     return [c for c in df.columns
-            if (_norm(c) in GROUP_NAMES and not pd.api.types.is_numeric_dtype(df[c])
-                and 1 <= df[c].dropna().astype(str).str.strip().nunique() <= MAX_GROUP_VALUES)
+            if (_norm(c) in GROUP_NAMES and not pd.api.types.is_numeric_dtype(df[c]) and _names_groups(df[c]))
             or _sensor_id_column(df, c)]
+
+
+def _names_groups(col: pd.Series) -> bool:
+    vals = col.dropna().astype(str).str.strip()
+    n = vals.nunique()
+    return 1 <= n <= MAX_GROUP_VALUES or _repeats(vals)
 
 
 def info_columns(df: pd.DataFrame) -> list:
