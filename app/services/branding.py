@@ -149,10 +149,25 @@ def brand_xlsx(blob: bytes) -> bytes:
 
 
 def brand_file(name: str, blob: bytes) -> bytes:
-    """Word files get the logo and copyright; anything else is returned as it is (Excel is branded by its builder).
+    """Word files get the References section (services/references.py), the logo and copyright; Excel files get a
+    References sheet; anything else is returned as it is (Excel is branded by its builder).
     Never fails a report: on any problem the file is returned unchanged."""
-    if not str(name).lower().endswith(".docx") or not blob:
+    low = str(name).lower()
+    if not blob or not low.endswith((".docx", ".xlsx")):
         return blob
+    from app.services import references          # "References": how it was built, methods, sources
+    if low.endswith(".xlsx"):
+        try:
+            return references.add_to_xlsx(blob)
+        except Exception:                            # noqa: BLE001
+            import logging
+            logging.getLogger(__name__).exception("Could not add the References sheet to %s", name)
+            return blob
+    try:
+        blob = references.add_to_docx(blob)
+    except Exception:                                # noqa: BLE001
+        import logging
+        logging.getLogger(__name__).exception("Could not add the References section to %s", name)
     try:
         return brand_docx(blob)
     except Exception:                                # noqa: BLE001

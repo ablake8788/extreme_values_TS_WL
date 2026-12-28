@@ -55,7 +55,7 @@ def test_word_and_excel_files_with_ai_style_names():
 
     xlsx_resp = c.get(f"/api/ai-report/file/{d['reports'][1]['token']}")
     wb = load_workbook(io.BytesIO(xlsx_resp.data))
-    assert wb.sheetnames == ["Report", "Cost and savings", "AI anomaly score", "Data"]
+    assert wb.sheetnames == ["Report", "Cost and savings", "AI anomaly score", "Data", "References"]
     rep = wb["Report"]
     col_a = [rep.cell(i, 1).value for i in range(1, rep.max_row + 1)]
     assert "3. Findings" in col_a and "4. Recommendations" in col_a and "Max time gap" in col_a
@@ -73,7 +73,7 @@ def test_single_format_and_no_data_tab():
     # no file_base sent: the uploaded file's own name is used
     assert d["reports"][0]["filename"] == "Jensen_Beach_AHU1_test_report_20260105-20260108.xlsx"
     wb = load_workbook(io.BytesIO(c.get(f"/api/ai-report/file/{d['reports'][0]['token']}").data))
-    assert wb.sheetnames == ["Report", "Cost and savings", "AI anomaly score"]
+    assert wb.sheetnames == ["Report", "Cost and savings", "AI anomaly score", "References"]
     d = c.post("/api/report/files", json=_payload(up["token"], format="docx")).get_json()
     assert [x["kind"] for x in d["reports"]] == ["docx"]
     assert c.post("/api/report/files", json=_payload(up["token"], format="pdf")).status_code == 400

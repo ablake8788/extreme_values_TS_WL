@@ -641,4 +641,6 @@ def generate_markdown_report(table: pd.DataFrame, summary: dict, ext_params, chg
         "(`app/services/extreme_change_engine.py`) used elsewhere in this application.*"
     )
 
+    from app.services.references import markdown as references_md   # "References": how it was built, methods, sources
+    lines += references_md("\n".join(lines))
     return "\n".join(lines)
