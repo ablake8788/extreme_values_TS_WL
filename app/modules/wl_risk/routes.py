@@ -55,7 +55,11 @@ def files():
         out.append((base + ".xlsx", build_xlsx(res, ex)))
     facts = {"report_type": "water_risk_record", "source_file": loaded.filename,
              "period_start": res["period_start"], "period_end": res["period_end"], **res["portfolio"]}
-    return jsonify(common.store_files(out, facts, "Water-risk record"))
+    from app.routes.ai_report import _risk_bars
+    from app.services.interactive_view import ridge_chart
+    from app.services.ridge_data import from_loaded
+    charts = [_risk_bars(res), ridge_chart(from_loaded(loaded))]
+    return jsonify(common.store_files(out, facts, "Water-risk record", charts))
 
 
 @bp.post("/explain")

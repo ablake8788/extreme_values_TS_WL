@@ -255,6 +255,8 @@ def run_report(run_id: int):
         token = ar._store(blob, name)
         ar._keep_snapshot(token, facts, text, location, units, "all")
         reports.append({"token": token, "filename": name, "size": len(blob), "kind": name.rsplit(".", 1)[-1]})
+    from app.services import interactive_view as iv      # the interactive view of the Word report
+    iv.attach_reports(reports, [iv.ridge_from_table(rep["table"], None, None, run.get("value_column") or "Value")])
     rows = None
     if data.get("include_rows"):        # the readings for the interactive chart (same as the Analysis tab)
         from app.routes.api import _fast_records

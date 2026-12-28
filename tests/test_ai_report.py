@@ -316,8 +316,10 @@ def test_file_names_stay_short(monkeypatch, tmp_path, csv_text):
     for r in d["reports"]:
         assert len(r["filename"]) <= 48
         stored = [p.name for p in _report_dir().glob(r["token"] + ".*")]
-        assert sorted(stored) == sorted([r["token"] + "." + r["kind"], r["token"] + ".name",
-                                         r["token"] + ".hist.json"])   # facts for "Save to history"
+        view = [n for n in stored if n.endswith(".view.json")]   # the charts of the interactive view (Word only)
+        assert sorted(n for n in stored if n not in view) == sorted([r["token"] + "." + r["kind"], r["token"] + ".name",
+                                                                    r["token"] + ".hist.json"])   # facts for "Save to history"
+        assert len(view) == (1 if r["kind"] == "docx" else 0)
         dl = client.get(f"/api/ai-report/file/{r['token']}")
         assert r["filename"] in dl.headers["Content-Disposition"]
 

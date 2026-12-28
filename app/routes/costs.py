@@ -106,5 +106,7 @@ def cost_files():
         ar._keep_snapshot(token, facts, text, location, "", "all")
         reports.append({"token": token, "filename": name, "size": len(blob), "saved_to": saved,
                         "kind": Path(name).suffix.lstrip(".")})
+    from app.services import interactive_view as iv      # the interactive view of the Word report
+    iv.attach_reports(reports, [iv.ridge_from_payload(data)])
     return jsonify({"reports": reports, "base_name": base, "can_open": ar._can_open(),
                     "folder": str(s.output_folder) if (ar._mode() == "local" and s.output_folder) else ""})

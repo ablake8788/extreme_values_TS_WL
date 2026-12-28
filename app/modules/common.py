@@ -172,7 +172,7 @@ def load(data: dict, max_sensors: int = 400) -> Loaded:
 
 
 # ------------------------------------------------------------------------------------ report files
-def store_files(files: list, facts: dict, note: str) -> dict:
+def store_files(files: list, facts: dict, note: str, charts: list | None = None) -> dict:
     """files: [(name, bytes)] -> {"reports": [{token, filename, size, saved_to, kind}], ...} as the
     cost report answers, so the page can Open / Download / Email them (served by /api/ai-report/...)."""
     from app.ai_settings import load_ai_settings
@@ -189,6 +189,9 @@ def store_files(files: list, facts: dict, note: str) -> dict:
             pass
         reports.append({"token": token, "filename": name, "size": len(blob), "saved_to": saved,
                         "kind": Path(name).suffix.lstrip(".")})
+    if charts:                                            # the interactive view of the Word report
+        from app.services import interactive_view as iv
+        iv.attach_reports(reports, charts)
     return {"reports": reports, "can_open": ar._can_open(),
             "folder": str(s.output_folder) if (ar._mode() == "local" and s.output_folder) else ""}
 

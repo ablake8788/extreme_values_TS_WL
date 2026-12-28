@@ -57,7 +57,19 @@ def files():
     facts = {"report_type": "verified_savings", "source_file": loaded.filename, "fix_date": res["fix_date"],
              "period_start": loaded.period_start, "period_end": loaded.period_end,
              "savings": t.get("savings"), "savings_per_year": t.get("savings_per_year")}
-    return jsonify(common.store_files(out, facts, "Verified savings report"))
+    charts = []
+    s = res.get("series")
+    if s:                       # actual vs adjusted baseline, the fix date and the avoided area
+        charts.append({"type": "line", "spec": {
+            "title": f"{res['metric']} per day - actual and baseline", "x": s["dates"], "unit": "",
+            "subtitle": "Before the fix date: the baseline fitted on those days; after it: what was expected without the fix",
+            "series": [{"name": "Actual", "color": "#1f4e79", "values": s["actual"]},
+                       {"name": "Baseline (adjusted after the fix)", "color": "#d9822b", "values": s["baseline"], "dash": True}],
+            "marker": {"index": s["fix_index"], "label": f"fix {res['fix_date']}"}, "fill_between": [0, 1]}})
+    from app.services.interactive_view import ridge_chart
+    from app.services.ridge_data import from_loaded
+    charts.append(ridge_chart(from_loaded(loaded)))
+    return jsonify(common.store_files(out, facts, "Verified savings report", charts))
 
 
 @bp.post("/explain")

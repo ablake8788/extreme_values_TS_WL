@@ -50,7 +50,11 @@ def files():
         out.append((base + ".xlsx", build_xlsx(res, ex)))
     facts = {"report_type": "fault_diagnosis", "source_file": loaded.filename,
              "period_start": loaded.period_start, "period_end": loaded.period_end, **res["totals"]}
-    return jsonify(common.store_files(out, facts, "Fault diagnosis report"))
+    from app.routes.ai_report import _fault_bars
+    from app.services.interactive_view import ridge_chart
+    from app.services.ridge_data import from_loaded
+    charts = [ridge_chart(from_loaded(loaded)), _fault_bars(res) if res.get("faults") else None]
+    return jsonify(common.store_files(out, facts, "Fault diagnosis report", charts))
 
 
 @bp.post("/explain")

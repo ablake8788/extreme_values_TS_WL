@@ -417,6 +417,12 @@ def report():
 
     value_column = data.get("value_column", "Value")
 
+    ridge = None                    # the interactive 3D ridge chart of the page (static/js/ridge3d.js)
+    try:
+        from app.services.ridge_data import build as ridge_build
+        ridge = ridge_build(result.table, last_extras(), result.keep, value_column)
+    except Exception:  # noqa: BLE001 - the picture and the report still come
+        ridge = None
     try:
         chart_b64 = chart_png_base64(result.table, value_column, ext_params)
         markdown = generate_markdown_report(
@@ -437,6 +443,7 @@ def report():
         "file_base": base,
         "period": period,
         "base_name": f"{base}_report_{period}",
+        "ridge": ridge,
     })
 
 
@@ -504,6 +511,8 @@ def report_files():
         ar._keep_snapshot(token, facts, text, location, units, "all")
         reports.append({"token": token, "filename": name, "size": len(blob), "saved_to": saved,
                         "kind": _Path(name).suffix.lstrip(".")})
+    from app.services import interactive_view as iv      # the interactive view of the Word report
+    iv.attach_reports(reports, [iv.ridge_from_table(result.table, last_extras(), result.keep, value_column)])
     return jsonify({"reports": reports, "base_name": base, "can_open": ar._can_open(),
                     "folder": str(s.output_folder) if (ar._mode() == "local" and s.output_folder) else ""})
 
@@ -693,6 +702,8 @@ def due_diligence_report():
     s = load_ai_settings()
     saved = ar._save_copy(s.output_folder, name, blob) if ar._mode() == "local" else ""
     token = ar._store(blob, name)
+    from app.services import interactive_view as iv      # the interactive view of the Word report
+    iv.attach(token, [iv.ridge_from_table(result.table, last_extras(), result.keep, data.get("value_column") or "Value")])
     return jsonify({"reports": [{"token": token, "filename": name, "size": len(blob), "saved_to": saved, "kind": "docx"}],
                     "summary": summary, "can_open": ar._can_open(),
                     "folder": str(s.output_folder) if (ar._mode() == "local" and s.output_folder) else ""})
@@ -824,6 +835,8 @@ def insights_report():
     s = load_ai_settings()
     saved = ar._save_copy(s.output_folder, name, blob) if ar._mode() == "local" else ""
     token = ar._store(blob, name)
+    from app.services import interactive_view as iv      # the interactive view of the Word report
+    iv.attach(token, [iv.ridge_from_table(result.table, last_extras(), result.keep, data.get("value_column") or "Value")])
     return jsonify({"reports": [{"token": token, "filename": name, "size": len(blob), "saved_to": saved, "kind": "docx"}],
                     "insights": ins, "questions": len(qa), "can_open": ar._can_open(),
                     "folder": str(s.output_folder) if (ar._mode() == "local" and s.output_folder) else ""})
@@ -863,6 +876,8 @@ def ask_report():
         return jsonify({"error": f"Could not build the questions document: {exc}"}), 500
     name = f"{ar.file_base(data.get('file_base') or filename)}_questions_{ar.period_tag(start, end)}.docx"
     token = ar._store(blob, name)
+    from app.services import interactive_view as iv      # the interactive view of the Word report
+    iv.attach(token, [iv.ridge_from_table(result.table, last_extras(), result.keep, data.get("value_column") or "Value")])
     return jsonify({"reports": [{"token": token, "filename": name, "size": len(blob), "kind": "docx"}],
                     "questions": len(qa), "can_open": ar._can_open()})
 

@@ -36,7 +36,7 @@ from app.services.results_facts import FactsError, compute_facts, prepare
 
 ai_report_bp = Blueprint("ai_report", __name__, url_prefix="/api/ai-report")
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-MIMES = {".docx": DOCX_MIME, ".xlsx": XLSX_MIME, ".csv": "text/csv"}   # .csv: work orders (app/modules/alerts)
+MIMES = {".docx": DOCX_MIME, ".xlsx": XLSX_MIME, ".csv": "text/csv", ".html": "text/html"}   # .csv: work orders (app/modules/alerts)
 KEEP_HOURS = 24  # generated reports are kept this long for Open / Save as
 _TOKEN = re.compile(r"^[0-9a-f]{16}$")
 NAME_BASE_MAX = 24   # characters of the location in a report file name
@@ -48,7 +48,8 @@ def _report_dir() -> Path:
     d = Path(Config.UPLOAD_DIR) / "reports"
     d.mkdir(parents=True, exist_ok=True)
     now = time.time()
-    for f in [*d.glob("*.docx"), *d.glob("*.xlsx"), *d.glob("*.name"), *d.glob("*.hist.json")]:  # tidy up old ones
+    for f in [*d.glob("*.docx"), *d.glob("*.xlsx"), *d.glob("*.name"), *d.glob("*.hist.json"),   # tidy up old ones
+              *d.glob("*.view.json"), *d.glob("*.html"), *d.glob("*.csv")]:
         try:
             if now - f.stat().st_mtime > KEEP_HOURS * 3600:
                 f.unlink()
@@ -225,6 +226,23 @@ def _read_results(filename: str, data: bytes) -> pd.DataFrame:
     return pd.read_csv(io.BytesIO(data), encoding="utf-8-sig", low_memory=False)
 
 
+def _fault_bars(fdd: dict) -> dict:
+    colors = {"High": "#c92a2a", "Medium": "#e8590c", "Low": "#5d6975"}
+    return {"type": "bar", "spec": {"title": "Faults by yearly cost (estimate)", "unit": "$/yr",
+            "subtitle": "Fault diagnosis: the most costly faults first; point at a bar for the sensor",
+            "items": [{"label": f["title"], "value": f.get("annual_cost") or 0, "color": colors.get(f["severity"], "#2f6fed"),
+                       "note": f"{f['severity']} · {f['sensor']} · confidence {round(100 * f['confidence'])}%"}
+                      for f in sorted(fdd["faults"], key=lambda x: -(x.get("annual_cost") or 0))[:15]]}}
+
+
+def _risk_bars(wr: dict) -> dict:
+    col = lambda s: "#2f9e44" if s < 20 else "#66a80f" if s < 40 else "#f59f00" if s < 60 else "#e8590c" if s < 80 else "#c92a2a"
+    return {"type": "bar", "spec": {"title": "Leak-risk score by building", "subtitle": "0 = no risk, 100 = highest", "max": 100,
+            "items": [{"label": b["building"], "value": b["score"], "color": col(b["score"] or 0),
+                       "note": f"grade {b['grade']} · {b['incidents']} incidents · {b['repeat_leakers']} repeat leakers"}
+                      for b in wr["buildings"][:20]]}}
+
+
 def source_scope_has_analysis(scope, analysis) -> bool:
     """The Diagnostic chapter needs the analysis behind the results (not a saved results file)."""
     return str(scope or "") != "file" and isinstance(analysis, dict) and bool(analysis.get("token"))
@@ -314,6 +332,16 @@ def make_report():
         _keep_snapshot(token, facts, text, location, units, scope)
         reports.append({"token": token, "filename": name, "size": len(data), "saved_to": saved,
                         "kind": Path(name).suffix.lstrip(".")})
+    try:                                                 # the interactive view of the Word report
+        from app.services import interactive_view as iv
+        charts = [iv.ridge_from_table(raw, None, None, facts.get("value_column") or units or "Value")]
+        if diag and diag.get("fdd") and diag["fdd"].get("faults"):
+            charts.append(_fault_bars(diag["fdd"]))
+        if diag and diag.get("wl_risk") and diag["wl_risk"].get("buildings"):
+            charts.append(_risk_bars(diag["wl_risk"]))
+        iv.attach_reports(reports, charts)
+    except Exception:  # noqa: BLE001
+        pass
     note = text.note or (f"{len(text.removed_sentences)} unverified sentence(s) removed" if text.removed_sentences else "")
     first = reports[0]
     out = {**first, "reports": reports, "source": text.source, "note": note, "can_open": _can_open(),
@@ -329,6 +357,41 @@ def report_file(token):
     if not path:
         return jsonify({"error": "This report is no longer available. Generate it again."}), 404
     return send_file(str(path), mimetype=MIMES[path.suffix.lower()], as_attachment=True, download_name=_display_name(path))
+
+
+@ai_report_bp.get("/view/<token>")
+def report_view(token):
+    """Interactive view of a Word report: one self-contained HTML page with the report's interactive
+    charts (services/interactive_view.py). ?download=1 saves it as <report name>.html."""
+    from flask import Response
+
+    from app.services import interactive_view
+    path = _report_path(token)
+    if not path or path.suffix.lower() != ".docx":
+        return ("This report is no longer available, or it is not a Word report. Generate it again.", 404,
+                {"Content-Type": "text/plain; charset=utf-8"})
+    name = _display_name(path)
+    page = interactive_view.render(token, name, path.read_bytes())
+    headers = {}
+    if request.args.get("download"):
+        from urllib.parse import quote
+        fname = Path(name).with_suffix(".html").name
+        headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(fname)}"
+    return Response(page, mimetype="text/html", headers=headers)
+
+
+@ai_report_bp.post("/view/<token>/file")
+def report_view_file(token):
+    """The interactive view kept as a report file of its own (.html), so it can be emailed, opened or saved
+    like the Word / Excel files: {"token", "filename", "size", "kind": "html"}."""
+    from app.services import interactive_view
+    path = _report_path(token)
+    if not path or path.suffix.lower() != ".docx":
+        return jsonify({"error": "This report is no longer available. Generate it again."}), 404
+    name = Path(_display_name(path)).with_suffix(".html").name
+    blob = interactive_view.render(token, Path(name).with_suffix(".docx").name, path.read_bytes()).encode("utf-8")
+    new = _store(blob, name)
+    return jsonify({"token": new, "filename": name, "size": len(blob), "kind": "html"})
 
 
 @ai_report_bp.get("/print/<token>")
